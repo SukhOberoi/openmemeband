@@ -122,7 +122,11 @@ dependencies {
     // Reads the password-protected Mi Fitness export (ZipCrypto or AES). Apache-2.0.
     implementation(libs.zip4j)
     implementation(libs.zxing.core)
-    homeApisVersion?.let { implementation("com.google.android.gms:play-services-home:$it") }
+    homeApisVersion?.let {
+        implementation("com.google.android.gms:play-services-home:$it")
+        // The device types and traits (lights, on/off, level control) come separately.
+        implementation("com.google.android.gms:play-services-home-types:$it")
+    }
 
     testImplementation(kotlin("test-junit5"))
     testImplementation(platform(libs.junit.bom))
