@@ -20,6 +20,8 @@ import com.google.home.matter.standard.LevelControlTrait
 import com.google.home.matter.standard.OnOff
 import com.google.home.matter.standard.OnOffLightDevice
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,27 +46,37 @@ import kotlinx.coroutines.launch
  * user as a test user.
  */
 class GoogleHomeLights(context: Context, private val scope: CoroutineScope) : LightsHome {
-    private val client: HomeClient = Home.getClient(
-        context.applicationContext,
-        HomeConfig(
-            coroutineContext = Dispatchers.IO,
-            factoryRegistry = FactoryRegistry(
-                traits = listOf(OnOff, LevelControl),
-                types = LIGHT_TYPES,
-            ),
-            homePlatformScope = HomeConfig.HomePlatformScope.HOME_PLATFORM_SCOPE_VERSION_1,
-        ),
-    )
-
     private val _state = MutableStateFlow<HomeLinkState>(HomeLinkState.Checking)
     override val state: StateFlow<HomeLinkState> = _state.asStateFlow()
 
     /** Each light's latest device type, whose traits take the commands. */
     private val latest = ConcurrentHashMap<String, DeviceType>()
 
+    /**
+     * The SDK runs its own work in a scope made from the context we give it, without a handler of
+     * its own, so anything failing in there would take the whole app down. Here it shows on the
+     * Lights screen and goes in the log instead.
+     */
+    private val failures = CoroutineExceptionHandler { _, e -> fail("Google Home stopped working", e) }
+
+    /** Null when the SDK couldn't start at all; the reason is in [state]. */
+    private val client: HomeClient? = runCatching {
+        Home.getClient(
+            context.applicationContext,
+            HomeConfig(
+                coroutineContext = Dispatchers.IO + failures,
+                factoryRegistry = FactoryRegistry(
+                    traits = listOf(OnOff, LevelControl),
+                    types = LIGHT_TYPES,
+                ),
+                homePlatformScope = HomeConfig.HomePlatformScope.HOME_PLATFORM_SCOPE_VERSION_1,
+            ),
+        )
+    }.onFailure { fail("Google Home didn't start", it) }.getOrNull()
+
     init {
-        scope.launch {
-            runCatching {
+        if (client != null) {
+            scope.launch(failures) {
                 client.hasPermissions().collectLatest { permission ->
                     when (permission) {
                         PermissionsState.GRANTED -> watchLights()
@@ -75,19 +87,24 @@ class GoogleHomeLights(context: Context, private val scope: CoroutineScope) : Li
                         }
                     }
                 }
-            }.onFailure {
-                LogBook.w("Lights: Google Home permission check failed", it)
-                _state.value = HomeLinkState.Failed(it.message ?: it.javaClass.simpleName)
             }
         }
     }
 
+    private fun fail(what: String, e: Throwable) {
+        if (e is CancellationException) return
+        LogBook.w("Lights: $what", e)
+        latest.clear()
+        _state.value = HomeLinkState.Failed("$what: ${e.javaClass.simpleName}${e.message?.let { " ($it)" } ?: ""}")
+    }
+
     override fun attach(activity: ComponentActivity) {
-        runCatching { client.registerActivityResultCallerForPermissions(activity) }
+        runCatching { client?.registerActivityResultCallerForPermissions(activity) }
             .onFailure { LogBook.w("Lights: couldn't hook Google Home's permission screen", it) }
     }
 
     override suspend fun connect(): Boolean {
+        val client = client ?: return false
         val result = runCatching { client.requestPermissions() }
             .onFailure { LogBook.w("Lights: Google Home permission request failed", it) }
             .getOrNull() ?: return false
@@ -97,15 +114,13 @@ class GoogleHomeLights(context: Context, private val scope: CoroutineScope) : Li
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun watchLights() {
+        val client = client ?: return
         client.devices()
             .flatMapLatest { devices ->
                 val each = devices.map { device -> device.types().map { types -> toLight(device, types) } }
                 if (each.isEmpty()) flowOf(emptyList()) else combine(each) { it.toList() }
             }
-            .catch {
-                LogBook.w("Lights: reading Google Home devices failed", it)
-                _state.value = HomeLinkState.Failed(it.message ?: it.javaClass.simpleName)
-            }
+            .catch { fail("Reading your Google Home lights failed", it) }
             .collect { found ->
                 val lights = found.filterNotNull().sortedBy { it.name.lowercase() }
                 latest.keys.retainAll(lights.map { it.id }.toSet())
