@@ -6,12 +6,13 @@ Quick apps (`.rpk`) for the Xiaomi Smart Band 10 and other capsule-screen bands 
 |---|---|---|
 | `nav/` | Navigate (`club.touchtech.openmemeband.nav`) | Google Maps turn-by-turn directions. The phone opens it when directions start; it keeps the screen on and plays distinct vibration patterns for left/right/U-turn/arrival (via `2/59` or `@system.vibrator` fallback) |
 | `qr/` | QR codes (`club.touchtech.openmemeband.qr`) | QR codes and barcodes synced from the phone and kept on the band, so they work with the phone away. While one shows, the screen stays on at full brightness |
+| `lights/` | Lights (`club.touchtech.openmemeband.lights`) | Switch and dim the lights in your Google Home. The phone does the talking to Google Home (the band has no network); one light opens straight to its power button |
 
 ## Building
 
 CI builds every app on each run. Nightly, dev and stable builds sign them with our release key (secrets `RPK_SIGN_PRIVATE_PEM` and `RPK_SIGN_CERT_PEM` in the `signing` environment) and attach the `.rpk` files to the release next to the APK; other runs, such as pull requests, use the toolkit's debug key and publish nothing. Keep using the same key: the band may refuse to update an app whose certificate changed.
 
-CI builds the band apps before the APK and copies Navigate's and QR codes' `.rpk` into the APK's assets (`bandapps/omb-nav.rpk` and `bandapps/omb-qr.rpk`, from the generated folder `app/build/generated/bandapps`, never committed). The app then suggests them under Faces & apps and installs or updates them from there (QR codes also from its own screen). A local build has no bundled copy, so it doesn't offer that.
+CI builds the band apps before the APK and copies Navigate's, QR codes' and Lights' `.rpk` into the APK's assets (`bandapps/omb-nav.rpk`, `bandapps/omb-qr.rpk` and `bandapps/omb-lights.rpk`, from the generated folder `app/build/generated/bandapps`, never committed). The app then suggests them under Faces & apps and installs or updates them from there (QR codes also from its own screen). A local build has no bundled copy, so it doesn't offer that.
 
 To check a change compiles: `npm ci --ignore-scripts && npx aiot build` inside the app's folder.
 
@@ -85,6 +86,21 @@ Bundled PNGs must be truecolour with an alpha channel (RGBA). The band draws a p
 The band saves the index as `idx`, each code as `c.<id>` (the `code` message's fields as JSON) and `have`, `{id: revision}` of the codes it has saved, in `@system.storage`. Without storage it works from what the phone sends while it's open. Names and contents are only shown, never sent back.
 
 Codes are drawn like Navigate's arrow: black blocks on a white panel, one per run of dark modules, a run identical to the one in the row above merged into it. 2D codes get floor(200 / `w`) px modules; barcodes 180 px bars, floor(288 / `h`) px each on a Band 10 (the 320 px panel less its 16 px quiet zones; a taller page adds its extra height). A random-looking QR needs about 100 blocks at version 3 (29 modules with the quiet zone) and about 770 at version 10 (65), so the phone keeps codes small: it refuses a 2D code whose modules would be under 4 px (anything bigger than a version 7 QR code, 45 modules) and a barcode whose bars would be under 2 px (more than 154 modules). It encodes QR codes at the lowest error correction, which gives the biggest modules.
+
+### Lights' messages
+
+The band can't reach the network, so Lights only shows what the phone says. The phone side (`SmartLights.kt`) asks Google Home through `GoogleHomeLights.kt`, which is only built with the Home APIs SDK ([docs/google-home.md](../docs/google-home.md)).
+
+| Direction | `t` | Fields |
+|---|---|---|
+| band → phone | `hello` | App opened (`v` 1, the protocol version); answered with `welcome`, then `lights` |
+| band → phone | `get` | Send `lights` again (sent when the app comes back from the background) |
+| phone → band | `lights` | `s`: `ok`, `setup` (Google Home not connected on the phone, or this build can't reach it), `none` (no lights in the home) or `error`. With `ok`, `l`: at most 12 `{i id, n name, on, b brightness 1–100 or −1 if it can't dim, o online}`. Also sent whenever Google Home reports a change while the app has been used in the last 10 minutes |
+| band → phone | `set` | `i` and either `on` (true/false) or `b` (1–100, which also turns the light on, as in Google Home) |
+| phone → band | `light` | One light's new state after a `set` (`i n on b o`, as in `lights`) |
+| phone → band | `fail` | `i`: the `set` for that light didn't go through; optional `m` to show |
+
+The band shows a change as soon as it's tapped and keeps it over any `lights` list until the phone answers with `light` or `fail`, or for 8 s; then it goes back to what the phone last said. Brightness steps by 10 % (the first step from 45 lands on 40 or 50, never below 1 %), and a run of taps goes out as one `set` 450 ms after the last.
 
 ### Google Maps' notification
 

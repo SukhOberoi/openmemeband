@@ -1,6 +1,6 @@
 name: Build band apps
 description: >
-  Builds every band app under bandapp/ into rpk-out/, and puts Navigate and QR codes where the APK
+  Builds every band app under bandapp/ into rpk-out/, and puts Navigate, QR codes and Lights where the APK
   build bundles them. Signed with the project key when one is given, the toolkit's debug key otherwise.
 
 inputs:
@@ -48,8 +48,8 @@ runs:
           version=$(node -p "require('./src/manifest.json').versionName")
           rpk="$(ls dist/*.rpk | head -n 1)"
           cp "$rpk" "$GITHUB_WORKSPACE/rpk-out/${app}-${version}-${SHA::7}.rpk"
-          # Navigate and QR codes ship inside the APK too (the app offers to install them); generated, never committed.
-          if [ "$app" = "omb-nav" ] || [ "$app" = "omb-qr" ]; then
+          # Navigate, QR codes and Lights ship inside the APK too (the app offers to install them); generated, never committed.
+          if [ "$app" = "omb-nav" ] || [ "$app" = "omb-qr" ] || [ "$app" = "omb-lights" ]; then
             cp "$rpk" "$GITHUB_WORKSPACE/app/build/generated/bandapps/bandapps/$app.rpk"
           fi
         }
@@ -75,3 +75,4 @@ runs:
         ls rpk-out
         test -f app/build/generated/bandapps/bandapps/omb-nav.rpk
         test -f app/build/generated/bandapps/bandapps/omb-qr.rpk
+        test -f app/build/generated/bandapps/bandapps/omb-lights.rpk

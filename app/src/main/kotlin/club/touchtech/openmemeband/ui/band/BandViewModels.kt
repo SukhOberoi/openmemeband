@@ -499,6 +499,7 @@ class FacesAppsViewModel(application: Application) : BandScreenViewModel(applica
 
     private val _bundledNav = MutableStateFlow<BundledApp?>(null)
     private val _bundledQr = MutableStateFlow<BundledApp?>(null)
+    private val _bundledLights = MutableStateFlow<BundledApp?>(null)
 
     /** The Navigate .rpk inside this APK; null until read, and in builds without it. */
     val bundledNav: StateFlow<BundledApp?> = _bundledNav.asStateFlow()
@@ -506,11 +507,15 @@ class FacesAppsViewModel(application: Application) : BandScreenViewModel(applica
     /** The QR codes .rpk inside this APK; null until read, and in builds without it. */
     val bundledQr: StateFlow<BundledApp?> = _bundledQr.asStateFlow()
 
+    /** The Lights .rpk inside this APK; null until read, and in builds without it. */
+    val bundledLights: StateFlow<BundledApp?> = _bundledLights.asStateFlow()
+
     init {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 _bundledNav.value = BundledApps.nav(application)?.also { keepIcon(it) }
                 _bundledQr.value = BundledApps.qr(application)?.also { keepIcon(it) }
+                _bundledLights.value = BundledApps.lights(application)?.also { keepIcon(it) }
             }
         }
     }

@@ -21,6 +21,9 @@ object BundledApps {
     /** QR codes (bandapp/qr). */
     const val QR_ASSET = "bandapps/omb-qr.rpk"
 
+    /** Lights (bandapp/lights). */
+    const val LIGHTS_ASSET = "bandapps/omb-lights.rpk"
+
     private val loaded = java.util.concurrent.ConcurrentHashMap<String, Result<BundledApp?>>()
 
     /** The bundled Navigate, or null when this build has none. Reads the asset once; call off the main thread. */
@@ -28,6 +31,9 @@ object BundledApps {
 
     /** The bundled QR codes app, or null when this build has none. Call off the main thread. */
     fun qr(context: Context): BundledApp? = get(context, QR_ASSET)
+
+    /** The bundled Lights app, or null when this build has none. Call off the main thread. */
+    fun lights(context: Context): BundledApp? = get(context, LIGHTS_ASSET)
 
     private fun get(context: Context, asset: String): BundledApp? =
         loaded.getOrPut(asset) { runCatching { load(context, asset) } }.getOrNull()

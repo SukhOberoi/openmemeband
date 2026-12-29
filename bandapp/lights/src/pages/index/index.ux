@@ -1,0 +1,588 @@
+<template>
+  <!-- Halo palette, with a warm accent for lights that are on. One page: a status screen, the
+       list of lights, or one light. -->
+  <div class="page" style="height: {{ pageH }}px;">
+    <div if="{{ state === 'waiting' || state === 'off' || state === 'setup' || state === 'none' || state === 'error' }}" class="column" style="height: {{ pageH }}px;">
+      <image class="statusIcon" src="/common/bulb.png"></image>
+      <text class="statusTitle">{{ statusTitle }}</text>
+      <text class="statusDetail">{{ statusDetail }}</text>
+    </div>
+
+    <scroll if="{{ state === 'list' }}" class="listPage" scroll-y="true" style="height: {{ pageH }}px;">
+      <text class="label">LIGHTS</text>
+      <div for="{{ (n, row) in rows }}" class="row">
+        <div class="rowInfo" onclick="openAt(n)">
+          <text class="rowName">{{ row.n }}</text>
+          <text class="{{ row.on ? 'rowStateOn' : 'rowState' }}">{{ row.sub }}</text>
+        </div>
+        <div class="{{ row.on ? 'toggleOn' : 'toggle' }}" onclick="toggleAt(n)">
+          <div class="{{ row.on ? 'knobOn' : 'knob' }}"></div>
+        </div>
+      </div>
+      <text if="{{ note }}" class="listNote">{{ note }}</text>
+    </scroll>
+
+    <div if="{{ state === 'light' }}" class="column" style="height: {{ pageH }}px;">
+      <text class="lightName">{{ cur.n }}</text>
+      <text class="lightSub">{{ cur.sub }}</text>
+      <div class="{{ cur.on ? 'powerOn' : 'power' }}" onclick="toggleCurrent">
+        <text class="{{ cur.on ? 'powerTextOn' : 'powerText' }}">{{ cur.on ? 'ON' : 'OFF' }}</text>
+      </div>
+      <div if="{{ cur.dim }}" class="levelRow">
+        <div class="step" onclick="dimmer">
+          <text class="stepText">−</text>
+        </div>
+        <text class="levelText">{{ cur.b }}%</text>
+        <div class="step" onclick="brighter">
+          <text class="stepText">+</text>
+        </div>
+      </div>
+      <div if="{{ cur.dim }}" class="track">
+        <div class="trackFill" style="width: {{ cur.fill }}px;"></div>
+      </div>
+      <text class="lightNote">{{ note }}</text>
+      <div if="{{ rows.length > 1 }}" class="back" onclick="closeLight">
+        <text class="backText">All lights</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style>
+.page {
+  width: 212px;
+  height: 520px;
+  background-color: #000000;
+}
+.column {
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  width: 212px;
+  height: 520px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 0px 14px 0px 14px;
+}
+.statusIcon {
+  width: 96px;
+  height: 96px;
+}
+.statusTitle {
+  width: 184px;
+  margin-top: 20px;
+  font-size: 22px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+.statusDetail {
+  width: 184px;
+  margin-top: 8px;
+  font-size: 16px;
+  color: #8c8c8c;
+  text-align: center;
+}
+.listPage {
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  width: 212px;
+  height: 520px;
+  flex-direction: column;
+  padding: 40px 14px 90px 14px;
+}
+.label {
+  height: 28px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #8c8c8c;
+  text-align: center;
+}
+.row {
+  height: 64px;
+  margin-top: 8px;
+  padding: 0px 8px 0px 12px;
+  border-radius: 18px;
+  background-color: #1a1a1a;
+  flex-direction: row;
+  align-items: center;
+}
+.rowInfo {
+  width: 106px;
+  height: 64px;
+  flex-direction: column;
+  justify-content: center;
+}
+.rowName {
+  width: 106px;
+  font-size: 18px;
+  color: #ffffff;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+.rowState {
+  width: 106px;
+  font-size: 14px;
+  color: #8c8c8c;
+  lines: 1;
+}
+.rowStateOn {
+  width: 106px;
+  font-size: 14px;
+  color: #ffc845;
+  lines: 1;
+}
+.toggle {
+  width: 54px;
+  height: 32px;
+  margin-left: 4px;
+  border-radius: 16px;
+  background-color: #3a3a3a;
+  flex-direction: row;
+  align-items: center;
+  padding: 0px 4px 0px 4px;
+}
+.toggleOn {
+  width: 54px;
+  height: 32px;
+  margin-left: 4px;
+  border-radius: 16px;
+  background-color: #ffc845;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0px 4px 0px 4px;
+}
+.knob {
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background-color: #8c8c8c;
+}
+.knobOn {
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background-color: #000000;
+}
+.listNote {
+  margin-top: 12px;
+  font-size: 14px;
+  color: #ff8a80;
+  text-align: center;
+}
+.lightName {
+  width: 184px;
+  font-size: 22px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+  lines: 2;
+  text-overflow: ellipsis;
+}
+.lightSub {
+  width: 184px;
+  margin-top: 4px;
+  font-size: 15px;
+  color: #8c8c8c;
+  text-align: center;
+}
+.power {
+  width: 136px;
+  height: 136px;
+  margin-top: 22px;
+  border-radius: 68px;
+  background-color: #1a1a1a;
+  border-width: 3px;
+  border-color: #3a3a3a;
+  justify-content: center;
+  align-items: center;
+}
+.powerOn {
+  width: 136px;
+  height: 136px;
+  margin-top: 22px;
+  border-radius: 68px;
+  background-color: #ffc845;
+  border-width: 3px;
+  border-color: #ffc845;
+  justify-content: center;
+  align-items: center;
+}
+.powerText {
+  font-size: 34px;
+  font-weight: bold;
+  color: #ffffff;
+}
+.powerTextOn {
+  font-size: 34px;
+  font-weight: bold;
+  color: #000000;
+}
+.levelRow {
+  width: 184px;
+  height: 52px;
+  margin-top: 22px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+.step {
+  width: 52px;
+  height: 52px;
+  border-radius: 26px;
+  background-color: #1a1a1a;
+  justify-content: center;
+  align-items: center;
+}
+.stepText {
+  font-size: 30px;
+  color: #ffffff;
+  text-align: center;
+}
+.levelText {
+  width: 72px;
+  font-size: 24px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+.track {
+  width: 160px;
+  height: 6px;
+  margin-top: 12px;
+  border-radius: 3px;
+  background-color: #2a2a2a;
+}
+.trackFill {
+  height: 6px;
+  border-radius: 3px;
+  background-color: #ffc845;
+}
+.lightNote {
+  width: 184px;
+  height: 22px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: #ff8a80;
+  text-align: center;
+}
+.back {
+  width: 140px;
+  height: 44px;
+  margin-top: 8px;
+  border-radius: 22px;
+  background-color: #1a1a1a;
+  justify-content: center;
+  align-items: center;
+}
+.backText {
+  font-size: 18px;
+  color: #ffffff;
+  text-align: center;
+}
+</style>
+
+<script>
+import { createLink } from '../../../../shared/link.js'
+import { DESIGN_H, readPageHeight } from '../../../../shared/screen.js'
+
+// Each module on its own: a missing one must not take the page down.
+let interconnect = null
+let vibrator = null
+let device = null
+try { interconnect = require('@system.interconnect') } catch (e) {}
+try { vibrator = require('@system.vibrator') } catch (e) {}
+try { device = require('@system.device') } catch (e) {}
+
+// The band can't reach the network (no system.fetch), so the phone does the talking to Google
+// Home and this page only shows what it says (bandapp/README.md, "Lights' messages").
+const MAX_LIGHTS = 12
+// Brightness steps on the band, in percent. A run of taps goes out as one change once they stop.
+const STEP = 10
+const LEVEL_WAIT_MS = 450
+// A change the phone hasn't confirmed by then is shown as failed.
+const CONFIRM_MS = 8000
+const NOTE_MS = 4000
+const TRACK_W = 160
+
+const STATUS = {
+  waiting: ['Waiting for the phone…', 'Keep OpenMemeBand open on your phone'],
+  off: ['Phone disconnected', 'Reconnecting…'],
+  setup: ['Connect Google Home', 'Open Lights in OpenMemeBand on your phone'],
+  none: ['No lights found', 'Add lights to your home in Google Home'],
+  error: ["Can't reach Google Home", 'Check your phone is online']
+}
+
+let link = null
+let lights = [] // [{i, n, on, b, o}] as the phone last sent them
+let pending = {} // id -> {on?, b?, at}: changes sent and not yet confirmed
+let levelTimer = null
+let levelFor = null
+let confirmTimer = null
+let noteTimer = null
+let currentId = null
+let firstList = true
+
+function clean(l) {
+  if (!l || typeof l.i !== 'string' || !l.i) return null
+  return {
+    i: l.i,
+    n: typeof l.n === 'string' && l.n ? l.n : 'Light',
+    on: l.on === true,
+    b: typeof l.b === 'number' && l.b >= 0 ? Math.max(1, Math.min(100, Math.round(l.b))) : -1,
+    o: l.o !== false
+  }
+}
+
+function find(id) {
+  for (let k = 0; k < lights.length; k++) if (lights[k].i === id) return lights[k]
+  return null
+}
+
+// A light as shown: what the phone said, with any change still on its way laid over it.
+function shown(l) {
+  const p = pending[l.i]
+  const on = p && p.on !== undefined ? p.on : l.on
+  const b = p && p.b !== undefined ? p.b : l.b
+  let sub = 'Offline'
+  if (l.o) sub = on ? (b >= 0 ? 'On · ' + b + '%' : 'On') : 'Off'
+  return {
+    i: l.i,
+    n: l.n,
+    on: on && l.o,
+    b: b,
+    dim: b >= 0 && l.o,
+    fill: b >= 0 ? Math.round((TRACK_W * b) / 100) : 0,
+    sub: sub
+  }
+}
+
+function buzz() {
+  if (!vibrator) return
+  try { vibrator.vibrate({ mode: 'short' }) } catch (e) {}
+}
+
+export default {
+  private: {
+    state: 'waiting',
+    pageH: DESIGN_H,
+    statusTitle: STATUS.waiting[0],
+    statusDetail: STATUS.waiting[1],
+    rows: [],
+    cur: { i: '', n: '', on: false, b: -1, dim: false, fill: 0, sub: '' },
+    note: ''
+  },
+
+  onInit() {
+    readPageHeight(device, (h) => { this.pageH = h })
+    link = createLink(interconnect, {
+      hello: { v: 1 },
+      onMessage: (msg) => this.onMessage(msg),
+      onClose: () => this.showStatus('off')
+    })
+  },
+
+  onShow() {
+    // Back from the background: someone may have switched a light meanwhile.
+    if (link && this.state !== 'waiting' && this.state !== 'off') link.send({ t: 'get' })
+  },
+
+  onDestroy() {
+    if (levelTimer) clearTimeout(levelTimer)
+    if (confirmTimer) clearTimeout(confirmTimer)
+    if (noteTimer) clearTimeout(noteTimer)
+    if (link) link.stop()
+  },
+
+  onBackPress() {
+    if (this.state === 'light' && this.rows.length > 1) {
+      this.closeLight()
+      return true
+    }
+    return false
+  },
+
+  onMessage(msg) {
+    if (msg.t === 'lights') this.onLights(msg)
+    else if (msg.t === 'light') this.onLight(msg)
+    else if (msg.t === 'fail') this.onFail(msg)
+  },
+
+  onLights(msg) {
+    if (msg.s !== 'ok') {
+      lights = []
+      pending = {}
+      this.showStatus(STATUS[msg.s] ? msg.s : 'error')
+      return
+    }
+    const list = []
+    const seen = {}
+    const l = Array.isArray(msg.l) ? msg.l : []
+    for (let k = 0; k < l.length && list.length < MAX_LIGHTS; k++) {
+      const c = clean(l[k])
+      if (c && !seen[c.i]) { seen[c.i] = true; list.push(c) }
+    }
+    lights = list
+    Object.keys(pending).forEach((id) => { if (!seen[id]) delete pending[id] })
+    if (!lights.length) { this.showStatus('none'); return }
+    if (this.state === 'light' && find(currentId)) { this.refresh(); return }
+    // One light: straight to it. More: the list, unless a light is open.
+    if (lights.length === 1 && (firstList || this.state !== 'list')) this.openLight(lights[0].i)
+    else this.showList()
+    firstList = false
+  },
+
+  onLight(msg) {
+    const c = clean(msg)
+    if (!c) return
+    let k = -1
+    for (let j = 0; j < lights.length; j++) if (lights[j].i === c.i) k = j
+    if (k < 0) return
+    lights[k] = c
+    // The phone's word on this light: what it says now is what it is.
+    delete pending[c.i]
+    this.refresh()
+  },
+
+  onFail(msg) {
+    if (typeof msg.i === 'string') delete pending[msg.i]
+    this.say(typeof msg.m === 'string' && msg.m ? msg.m : "Couldn't change the light")
+    this.refresh()
+  },
+
+  showStatus(s) {
+    this.statusTitle = STATUS[s][0]
+    this.statusDetail = STATUS[s][1]
+    this.state = s
+    currentId = null
+  },
+
+  showList() {
+    currentId = null
+    this.rows = lights.map(shown)
+    this.state = 'list'
+  },
+
+  // Draws the open screen again from the lights and what's still pending.
+  refresh() {
+    this.rows = lights.map(shown)
+    if (this.state === 'light') {
+      const l = find(currentId)
+      if (l) this.cur = shown(l)
+      else this.showList()
+    }
+  },
+
+  openAt(n) {
+    const row = this.rows[n]
+    if (row) this.openLight(row.i)
+  },
+
+  openLight(id) {
+    const l = find(id)
+    if (!l) return
+    currentId = id
+    this.rows = lights.map(shown)
+    this.cur = shown(l)
+    this.note = ''
+    this.state = 'light'
+  },
+
+  closeLight() {
+    this.flushLevel()
+    this.note = ''
+    this.showList()
+  },
+
+  toggleAt(n) {
+    const row = this.rows[n]
+    if (row) this.toggle(row.i)
+  },
+
+  toggleCurrent() {
+    if (currentId) this.toggle(currentId)
+  },
+
+  toggle(id) {
+    const l = find(id)
+    if (!l) return
+    if (!l.o) { this.say('That light is offline'); return }
+    const on = !shown(l).on
+    this.change(id, { on })
+    buzz()
+  },
+
+  brighter() { this.stepLevel(STEP) },
+
+  dimmer() { this.stepLevel(-STEP) },
+
+  // Moves the level on screen straight away; the phone gets it once the taps stop.
+  stepLevel(by) {
+    const l = find(currentId)
+    if (!l || !l.o) return
+    const now = shown(l)
+    if (now.b < 0) return
+    // From a level like 45: the first step lands on a multiple of STEP.
+    let b = by > 0 ? Math.floor(now.b / STEP) * STEP + STEP : Math.ceil(now.b / STEP) * STEP - STEP
+    b = Math.max(1, Math.min(100, b))
+    if (b === now.b) return
+    const p = pending[l.i] || {}
+    p.b = b
+    // Brightness above zero turns the light on, as it does with Google Home.
+    p.on = true
+    p.at = Date.now()
+    pending[l.i] = p
+    this.refresh()
+    levelFor = l.i
+    if (levelTimer) clearTimeout(levelTimer)
+    levelTimer = setTimeout(() => this.flushLevel(), LEVEL_WAIT_MS)
+  },
+
+  flushLevel() {
+    if (levelTimer) { clearTimeout(levelTimer); levelTimer = null }
+    const id = levelFor
+    levelFor = null
+    const p = id ? pending[id] : null
+    if (!p || p.b === undefined) return
+    this.send({ t: 'set', i: id, b: p.b })
+  },
+
+  change(id, what) {
+    if (levelFor === id) this.flushLevel()
+    const p = pending[id] || {}
+    if (what.on !== undefined) p.on = what.on
+    p.at = Date.now()
+    pending[id] = p
+    this.refresh()
+    this.send({ t: 'set', i: id, on: what.on })
+  },
+
+  send(msg) {
+    if (link) link.send(msg)
+    this.note = ''
+    // Anything the phone hasn't confirmed in time goes back to what it last said.
+    if (confirmTimer) clearTimeout(confirmTimer)
+    confirmTimer = setTimeout(() => {
+      confirmTimer = null
+      const now = Date.now()
+      let late = false
+      Object.keys(pending).forEach((id) => {
+        if (now - pending[id].at >= CONFIRM_MS - 100) { delete pending[id]; late = true }
+      })
+      if (late) {
+        this.say('No answer from your phone')
+        this.refresh()
+      }
+    }, CONFIRM_MS)
+  },
+
+  say(text) {
+    this.note = text
+    if (noteTimer) clearTimeout(noteTimer)
+    noteTimer = setTimeout(() => { noteTimer = null; this.note = '' }, NOTE_MS)
+  }
+}
+</script>

@@ -20,6 +20,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Google Home's permission screen (Lights) returns its answer to this activity.
+        features.lights.home.attach(this)
         // "Add to band QR codes" from another app's share sheet; only once, not again after rotation.
         if (savedInstanceState == null) SharedToApp.take(intent)
         // First run (no band or key yet) opens on Setup; afterwards on Today.

@@ -63,6 +63,7 @@ import club.touchtech.openmemeband.features.FileJob
 import club.touchtech.openmemeband.features.MapsNavigation
 import club.touchtech.openmemeband.features.Picture
 import club.touchtech.openmemeband.features.QrCodes
+import club.touchtech.openmemeband.features.SmartLights
 import club.touchtech.openmemeband.lastSeen
 import club.touchtech.openmemeband.protocol.features.BandApp
 import club.touchtech.openmemeband.protocol.features.FaceStore
@@ -102,6 +103,7 @@ fun FacesAppsScreen(vm: FacesAppsViewModel = viewModel(), setup: SetupViewModel 
     val fileName by vm.fileName.collectAsStateWithLifecycle()
     val bundledNav by vm.bundledNav.collectAsStateWithLifecycle()
     val bundledQr by vm.bundledQr.collectAsStateWithLifecycle()
+    val bundledLights by vm.bundledLights.collectAsStateWithLifecycle()
     val appsUnavailable by vm.bandAppsUnavailable.collectAsStateWithLifecycle()
     val previews by vm.facePreviews.collectAsStateWithLifecycle()
     val appIcons by vm.appIcons.collectAsStateWithLifecycle()
@@ -127,6 +129,7 @@ fun FacesAppsScreen(vm: FacesAppsViewModel = viewModel(), setup: SetupViewModel 
     fun shipped(ours: OurApp?) = when (ours) {
         OurApp.NAV -> bundledNav
         OurApp.QR -> bundledQr
+        OurApp.LIGHTS -> bundledLights
         null -> null
     }
 
@@ -656,6 +659,7 @@ private enum class OurApp(
 ) {
     NAV(MapsNavigation.NAV_APP, R.drawable.ic_navigation, R.string.band_nav_app_name, R.string.band_nav_app_desc, R.string.fa_app_settings, Route.Navigation),
     QR(QrCodes.APP, R.drawable.ic_qr_code, R.string.qrc_title, R.string.qrc_app_desc, R.string.fa_app_codes, Route.QrCodes),
+    LIGHTS(SmartLights.APP, R.drawable.ic_lightbulb, R.string.lights_title, R.string.lights_app_desc, R.string.lights_open, Route.Lights),
 }
 
 private fun ourApp(packageName: String): OurApp? = OurApp.entries.firstOrNull { it.packageName == packageName }
