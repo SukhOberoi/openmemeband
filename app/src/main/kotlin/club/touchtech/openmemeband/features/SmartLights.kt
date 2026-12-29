@@ -9,8 +9,27 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A light in the user's home: [level] in percent (1–100), null when it can't dim; [on] null when it doesn't say. */
-data class HomeLight(val id: String, val name: String, val on: Boolean?, val level: Int?, val online: Boolean)
+/**
+ * A light in the user's home: [level] in percent (1–100), null when it can't dim; [on] null when it
+ * doesn't say. [whites] is the range of white it can make, in kelvin, when it can change its white
+ * (warm to cool); [colours] says it can take any hue. [kelvin] and [hue] (degrees, 0–359) are its
+ * current white and colour when it reports them, and [mode] which of the two it's showing.
+ */
+data class HomeLight(
+    val id: String,
+    val name: String,
+    val on: Boolean?,
+    val level: Int?,
+    val online: Boolean,
+    val whites: IntRange? = null,
+    val colours: Boolean = false,
+    val kelvin: Int? = null,
+    val hue: Int? = null,
+    val mode: ColourMode? = null,
+)
+
+/** Whether a light is showing a white (colour temperature) or a colour (hue). */
+enum class ColourMode { WHITE, COLOUR }
 
 /** Where the phone stands with the user's smart home. */
 sealed interface HomeLinkState {
@@ -41,6 +60,12 @@ interface LightsHome {
     suspend fun setOn(id: String, on: Boolean): Boolean
 
     suspend fun setLevel(id: String, percent: Int): Boolean
+
+    /** A white between warm and cool, in kelvin, within the light's [HomeLight.whites]. */
+    suspend fun setKelvin(id: String, kelvin: Int): Boolean
+
+    /** A fully saturated colour, [hue] in degrees (0–359). */
+    suspend fun setHue(id: String, hue: Int): Boolean
 }
 
 /**
@@ -90,18 +115,27 @@ class SmartLights(val home: LightsHome, private val link: BandAppLink, private v
                 lastHello = System.currentTimeMillis()
                 val id = msg.optString("i").ifEmpty { return }
                 when {
-                    msg.has("b") -> scope.launch { apply(id, level = msg.optInt("b").coerceIn(1, 100)) }
-                    msg.has("on") -> scope.launch { apply(id, on = msg.optBoolean("on")) }
+                    msg.has("b") -> msg.optInt("b").coerceIn(1, 100).let { b ->
+                        scope.launch { apply(id, { home.setLevel(id, b) }) { it.copy(on = true, level = b) } }
+                    }
+                    msg.has("k") -> msg.optInt("k").let { k ->
+                        scope.launch { apply(id, { home.setKelvin(id, k) }) { it.copy(kelvin = k, mode = ColourMode.WHITE) } }
+                    }
+                    msg.has("h") -> msg.optInt("h").mod(360).let { h ->
+                        scope.launch { apply(id, { home.setHue(id, h) }) { it.copy(hue = h, mode = ColourMode.COLOUR) } }
+                    }
+                    msg.has("on") -> msg.optBoolean("on").let { on ->
+                        scope.launch { apply(id, { home.setOn(id, on) }) { it.copy(on = on) } }
+                    }
                 }
             }
         }
     }
 
-    private suspend fun apply(id: String, on: Boolean? = null, level: Int? = null) {
+    /** Runs [change]; then sends the light as [after] makes it, or `fail`. */
+    private suspend fun apply(id: String, change: suspend () -> Boolean, after: (HomeLight) -> HomeLight) {
         changes++
-        val ok = runCatching {
-            if (level != null) home.setLevel(id, level) else home.setOn(id, on == true)
-        }.onFailure { LogBook.w("Lights: changing a light failed", it) }.getOrDefault(false)
+        val ok = runCatching { change() }.onFailure { LogBook.w("Lights: changing a light failed", it) }.getOrDefault(false)
         if (!ok) {
             failures++
             link.send(APP, JSONObject().put("t", "fail").put("i", id).toString())
@@ -110,11 +144,7 @@ class SmartLights(val home: LightsHome, private val link: BandAppLink, private v
         // What the light is now, as far as we know: Google Home reports the change itself a
         // moment later, and that goes out as a new list.
         val light = (home.state.value as? HomeLinkState.Ready)?.lights?.firstOrNull { it.id == id } ?: return
-        val now = when {
-            level != null -> light.copy(on = true, level = level)
-            else -> light.copy(on = on)
-        }
-        link.send(APP, lightJson(now).put("t", "light").toString())
+        link.send(APP, lightJson(after(light)).put("t", "light").toString())
     }
 
     private fun sendList() {
@@ -141,6 +171,17 @@ class SmartLights(val home: LightsHome, private val link: BandAppLink, private v
         .put("on", l.on == true)
         .put("b", l.level ?: -1)
         .put("o", l.online)
+        .apply {
+            l.whites?.let { put("ct", JSONArray().put(it.first).put(it.last)) }
+            if (l.colours) put("hs", true)
+            l.kelvin?.let { put("k", it) }
+            l.hue?.let { put("h", it) }
+            when (l.mode) {
+                ColourMode.WHITE -> put("m", "ct")
+                ColourMode.COLOUR -> put("m", "hs")
+                null -> Unit
+            }
+        }
 
     private fun live() = System.currentTimeMillis() - lastHello < LIVE_MS
 
@@ -166,5 +207,15 @@ class SmartLights(val home: LightsHome, private val link: BandAppLink, private v
         fun percentOf(level: Int): Int = ((level * 100 + 127) / 254).coerceIn(1, 100)
 
         fun levelOf(percent: Int): Int = ((percent.coerceIn(1, 100) * 254 + 50) / 100).coerceIn(1, 254)
+
+        /** Colour temperature: Google Home speaks mireds (a million over kelvin), the band kelvin. */
+        fun kelvinOf(mireds: Int): Int = (1_000_000 + mireds / 2) / mireds.coerceAtLeast(1)
+
+        fun miredsOf(kelvin: Int): Int = (1_000_000 + kelvin / 2) / kelvin.coerceAtLeast(1)
+
+        /** Google Home's hues run 0–254 for a full turn; the band's are degrees, 0–359. */
+        fun degreesOf(hue: Int): Int = ((hue.coerceIn(0, 254) * 360 + 127) / 254) % 360
+
+        fun hueOf(degrees: Int): Int = (degrees.mod(360) * 254 + 180) / 360
     }
 }

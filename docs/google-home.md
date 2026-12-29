@@ -1,6 +1,6 @@
 # Google Home lights
 
-The Lights band app switches and dims the lights in your Google Home from the band. Any light the Google Home app can control works, including bulbs linked from another app such as Wipro Next, Smart Life or Philips Hue.
+The Lights band app switches, dims and colours the lights in your Google Home from the band: warm to cool whites, and any colour for RGB bulbs. Any light the Google Home app can control works, including bulbs linked from another app such as Wipro Next, Smart Life or Philips Hue.
 
 The band has no network of its own, so the phone does the talking: the band app asks OpenMemeBand, and OpenMemeBand asks Google Home through Google's [Home APIs for Android](https://developers.home.google.com/apis/android/overview). Keep the phone connected to the band and online.
 
@@ -31,7 +31,7 @@ You need JDK 17, the Android SDK (see [CONTRIBUTING.md](../CONTRIBUTING.md#devel
    Do the same for `bandapp/nav` (`omb-nav.rpk`) and `bandapp/qr` (`omb-qr.rpk`) if you want them offered too.
 4. **Install and connect.** Install `app/build/outputs/apk/debug/app-debug.apk`. In OpenMemeBand, open **Band → Lights**, tap **Connect**, pick your Google account and the home with your lights, then tap **Install** to put Lights on the band.
 
-On the band, open **Lights**. With one light it opens straight to the power button; with more, tap a row's switch to turn a light on or off, or the name for its brightness.
+On the band, open **Lights**. With one light it opens straight to the power button; with more, tap a row's switch to turn a light on or off, or the name for its screen. There, **Brightness** and **Colour** open a bar you tap or drag; the light changes when you lift your finger.
 
 ## If something's wrong
 

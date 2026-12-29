@@ -12,6 +12,8 @@ import com.google.home.HomeConfig
 import com.google.home.HomeDevice
 import com.google.home.PermissionsResultStatus
 import com.google.home.PermissionsState
+import com.google.home.matter.standard.ColorControl
+import com.google.home.matter.standard.ColorControlTrait
 import com.google.home.matter.standard.ColorTemperatureLightDevice
 import com.google.home.matter.standard.DimmableLightDevice
 import com.google.home.matter.standard.ExtendedColorLightDevice
@@ -66,7 +68,7 @@ class GoogleHomeLights(context: Context, private val scope: CoroutineScope) : Li
             HomeConfig(
                 coroutineContext = Dispatchers.IO + failures,
                 factoryRegistry = FactoryRegistry(
-                    traits = listOf(OnOff, LevelControl),
+                    traits = listOf(OnOff, LevelControl, ColorControl),
                     types = LIGHT_TYPES,
                 ),
                 homePlatformScope = HomeConfig.HomePlatformScope.HOME_PLATFORM_SCOPE_VERSION_1,
@@ -136,14 +138,35 @@ class GoogleHomeLights(context: Context, private val scope: CoroutineScope) : Li
         val traits = type.traits()
         val onOff = traits.filterIsInstance<OnOff>().firstOrNull()
         val level = traits.filterIsInstance<LevelControl>().firstOrNull()?.currentLevel
+        val colour = traits.filterIsInstance<ColorControl>().firstOrNull()
         val connectivity = type.metadata.sourceConnectivity.connectivityState
+        // Lights that don't fill in the capabilities still say what they can by the values they report.
+        val caps = colour?.colorCapabilities
+        val canWhite = colour != null && (caps?.colorTemperature ?: (colour.colorTemperatureMireds != null))
+        val canColour = colour != null && (caps?.hueSaturation ?: (colour.currentHue != null))
         return HomeLight(
             id = id,
             name = device.name.ifBlank { "Light" },
             on = onOff?.onOff,
             level = level?.toInt()?.let(SmartLights::percentOf),
             online = connectivity == ConnectivityState.ONLINE || connectivity == ConnectivityState.PARTIALLY_ONLINE,
+            whites = if (canWhite) whitesOf(colour) else null,
+            colours = canColour,
+            kelvin = colour?.colorTemperatureMireds?.toInt()?.takeIf { canWhite && it > 0 }?.let(SmartLights::kelvinOf),
+            hue = colour?.currentHue?.toInt()?.takeIf { canColour }?.let(SmartLights::degreesOf),
+            mode = when (colour?.colorMode) {
+                ColorControlTrait.ColorModeEnum.ColorTemperatureMireds -> ColourMode.WHITE
+                ColorControlTrait.ColorModeEnum.CurrentHueAndCurrentSaturation, ColorControlTrait.ColorModeEnum.CurrentXAndCurrentY -> ColourMode.COLOUR
+                else -> null
+            },
         )
+    }
+
+    /** The whites the light can make, in kelvin, warmest first; Google Home's usual range when it doesn't say. */
+    private fun whitesOf(colour: ColorControl): IntRange {
+        val warm = colour.colorTempPhysicalMaxMireds?.toInt()?.takeIf { it > 0 }?.let(SmartLights::kelvinOf) ?: DEFAULT_WARM_K
+        val cool = colour.colorTempPhysicalMinMireds?.toInt()?.takeIf { it > 0 }?.let(SmartLights::kelvinOf) ?: DEFAULT_COOL_K
+        return if (warm < cool) warm..cool else DEFAULT_WARM_K..DEFAULT_COOL_K
     }
 
     override suspend fun setOn(id: String, on: Boolean): Boolean {
@@ -163,7 +186,33 @@ class GoogleHomeLights(context: Context, private val scope: CoroutineScope) : Li
         return true
     }
 
+    override suspend fun setKelvin(id: String, kelvin: Int): Boolean {
+        val colour = latest[id]?.traits()?.filterIsInstance<ColorControl>()?.firstOrNull() ?: return false
+        colour.moveToColorTemperature(
+            SmartLights.miredsOf(kelvin).toUShort(),
+            0u.toUShort(),
+            ColorControlTrait.OptionsBitmap(),
+            ColorControlTrait.OptionsBitmap(),
+        )
+        return true
+    }
+
+    override suspend fun setHue(id: String, hue: Int): Boolean {
+        val colour = latest[id]?.traits()?.filterIsInstance<ColorControl>()?.firstOrNull() ?: return false
+        colour.moveToHueAndSaturation(
+            SmartLights.hueOf(hue).toUByte(),
+            FULL_SATURATION,
+            0u.toUShort(),
+            ColorControlTrait.OptionsBitmap(),
+            ColorControlTrait.OptionsBitmap(),
+        )
+        return true
+    }
+
     private companion object {
+        const val DEFAULT_WARM_K = 2000
+        const val DEFAULT_COOL_K = 6500
+        val FULL_SATURATION: UByte = 254u
         val LIGHT_TYPES = listOf(OnOffLightDevice, DimmableLightDevice, ColorTemperatureLightDevice, ExtendedColorLightDevice)
     }
 }

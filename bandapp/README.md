@@ -6,7 +6,7 @@ Quick apps (`.rpk`) for the Xiaomi Smart Band 10 and other capsule-screen bands 
 |---|---|---|
 | `nav/` | Navigate (`club.touchtech.openmemeband.nav`) | Google Maps turn-by-turn directions. The phone opens it when directions start; it keeps the screen on and plays distinct vibration patterns for left/right/U-turn/arrival (via `2/59` or `@system.vibrator` fallback) |
 | `qr/` | QR codes (`club.touchtech.openmemeband.qr`) | QR codes and barcodes synced from the phone and kept on the band, so they work with the phone away. While one shows, the screen stays on at full brightness |
-| `lights/` | Lights (`club.touchtech.openmemeband.lights`) | Switch and dim the lights in your Google Home. The phone does the talking to Google Home (the band has no network); one light opens straight to its power button |
+| `lights/` | Lights (`club.touchtech.openmemeband.lights`) | Switch, dim and colour the lights in your Google Home. The phone does the talking to Google Home (the band has no network); one light opens straight to its power button |
 
 ## Building
 
@@ -95,12 +95,14 @@ The band can't reach the network, so Lights only shows what the phone says. The 
 |---|---|---|
 | band → phone | `hello` | App opened (`v` 1, the protocol version); answered with `welcome`, then `lights` |
 | band → phone | `get` | Send `lights` again (sent when the app comes back from the background) |
-| phone → band | `lights` | `s`: `ok`, `setup` (Google Home not connected on the phone, or this build can't reach it), `none` (no lights in the home) or `error`. With `ok`, `l`: at most 12 `{i id, n name, on, b brightness 1–100 or −1 if it can't dim, o online}`. Also sent whenever Google Home reports a change while the app has been used in the last 10 minutes |
-| band → phone | `set` | `i` and either `on` (true/false) or `b` (1–100, which also turns the light on, as in Google Home) |
+| phone → band | `lights` | `s`: `ok`, `setup` (Google Home not connected on the phone, or this build can't reach it), `none` (no lights in the home) or `error`. With `ok`, `l`: at most 12 `{i id, n name, on, b brightness 1–100 or −1 if it can't dim, o online}`, plus for lights that can change colour (0.2.0): `ct` `[warmest, coolest]` kelvin when it can change its white, `hs` true when it can take any hue, `k` its white in kelvin, `h` its hue in degrees (0–359), `m` `ct` or `hs` for which it's showing. Also sent whenever Google Home reports a change while the app has been used in the last 10 minutes |
+| band → phone | `set` | `i` and one of `on` (true/false), `b` (1–100, which also turns the light on, as in Google Home), `k` (a white in kelvin, in 100 K steps) or `h` (a fully saturated hue in degrees) |
 | phone → band | `light` | One light's new state after a `set` (`i n on b o`, as in `lights`) |
 | phone → band | `fail` | `i`: the `set` for that light didn't go through; optional `m` to show |
 
-The band shows a change as soon as it's tapped and keeps it over any `lights` list until the phone answers with `light` or `fail`, or for 8 s; then it goes back to what the phone last said. Brightness steps by 10 % (the first step from 45 lands on 40 or 50, never below 1 %), and a run of taps goes out as one `set` 450 ms after the last.
+The band shows a change as soon as it's tapped and keeps it over any `lights` list until the phone answers with `light` or `fail`, or for 8 s; then it goes back to what the phone last said.
+
+Brightness and colour each have their own screen with a 320 px vertical bar: the value is wherever the finger is (`offsetY` on an empty touch area over the bar, divided by the screen's width / 212 for other bands), shown live while it moves, and sent once as it lifts, so a drag is one Google Home command. Brightness runs 1 % (bottom) to 100 % (top); whites run warmest (bottom) to coolest (top) within the light's `ct`; colours run red round to red. The colour screen has White and Colour tabs when the light does both.
 
 ### Google Maps' notification
 

@@ -21,4 +21,8 @@ class GoogleHomeLights(context: Context, scope: CoroutineScope) : LightsHome {
     override suspend fun setOn(id: String, on: Boolean): Boolean = false
 
     override suspend fun setLevel(id: String, percent: Int): Boolean = false
+
+    override suspend fun setKelvin(id: String, kelvin: Int): Boolean = false
+
+    override suspend fun setHue(id: String, hue: Int): Boolean = false
 }
