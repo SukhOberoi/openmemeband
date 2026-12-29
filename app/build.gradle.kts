@@ -126,6 +126,9 @@ dependencies {
         implementation("com.google.android.gms:play-services-home:$it")
         // The device types and traits (lights, on/off, level control) come separately.
         implementation("com.google.android.gms:play-services-home-types:$it")
+        // The SDK is built against kotlinx-coroutines 1.11 (its POM says 1.7.3): with the 1.9 the app
+        // otherwise gets, it fails with NoSuchMethodError on Job.cancel and Mutex.unlock.
+        implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     }
 
     testImplementation(kotlin("test-junit5"))
