@@ -46,6 +46,7 @@ The band drops what an app sends in its first moments (the probe lost its first 
 - the app sends `hello` right away, every 1.5 s, and whenever a phone message arrives, at most 6 times per connection, until the phone answers `welcome`;
 - the phone (`BandAppLink.kt`) answers every `hello` from our apps with `welcome`, then hands the `hello` to the app's handler;
 - the page passes in `require('@system.interconnect')`, since the toolkit only maps `@system` modules inside the app's own folder.
+- every `hello` carries `l`, a random launch id made once per launch of the app (each `createLink`), so the phone can take repeated hellos with the same `l` as one and a new `l` as a new launch. Phone versions that don't know it ignore the extra field;
 
 `import { createLink } from '../../../../shared/link.js'` from a page; `createLink(interconnect, {hello, onMessage, onOpen, onClose})` returns `{send, stop}`.
 

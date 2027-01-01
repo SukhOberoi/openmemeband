@@ -51,6 +51,9 @@ class QrCodes(context: Context, private val link: BandAppLink, private val scope
 
     @Volatile private var lastList = 0L
 
+    /** The `l` of the band app's last launch. */
+    @Volatile private var lastLaunch: String? = null
+
     private var lists = 0
     private var sent = 0
     private var asked = 0
@@ -118,8 +121,12 @@ class QrCodes(context: Context, private val link: BandAppLink, private val scope
         when (msg.optString("t")) {
             "hello" -> {
                 lastHello = System.currentTimeMillis()
+                // Each launch sends its own `l` (bandapp/shared/link.js; older apps none): a new one always gets the list.
+                val launch = msg.optString("l").ifEmpty { null }
+                val newLaunch = launch != null && launch != lastLaunch
+                if (launch != null) lastLaunch = launch
                 // The app repeats hello until it's welcomed; one list is enough.
-                if (lastHello - lastList > HELLO_DEBOUNCE_MS || pendingShow != null) sendList()
+                if (newLaunch || lastHello - lastList > HELLO_DEBOUNCE_MS || pendingShow != null) sendList()
             }
             "need" -> {
                 val ids = msg.optJSONArray("i") ?: return

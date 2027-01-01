@@ -6,7 +6,9 @@ import club.touchtech.openmemeband.protocol.features.BandApp
 import club.touchtech.openmemeband.protocol.features.Incoming
 import club.touchtech.openmemeband.protocol.features.QuickApps
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -20,7 +22,8 @@ import org.json.JSONObject
  * The band drops what an app sends in its first moments, so our apps repeat `hello` until we
  * answer `welcome` (bandapp/shared/link.js). That answer is sent here, for every app of ours.
  *
- * Features register a [Handler] for their app's package.
+ * Features register a [Handler] for their app's package. Each app's handler hears its calls one at
+ * a time, in the order the band sent them; different apps' handlers don't wait for each other.
  */
 class BandAppLink(
     private val connection: BandConnection,
@@ -36,6 +39,9 @@ class BandAppLink(
     }
 
     private val handlers = ConcurrentHashMap<String, Handler>()
+
+    /** One queue per app: two quick taps must reach the feature (and LiftLog) in the order they were made. */
+    private val queues = ConcurrentHashMap<String, CoroutineDispatcher>()
 
     /** The fingerprint the band last sent with each app's 20/6, which may be fresher than the list's. */
     private val fingerprints = ConcurrentHashMap<String, ByteArray>()
@@ -101,7 +107,7 @@ class BandAppLink(
         if (!ours) return
         event.fingerprint?.let { fingerprints[event.packageName] = it }
         connection.send(QuickApps.phoneAppStatus(event.packageName, event.fingerprint, QuickApps.STATUS_CONNECTED), "band app phone status")
-        handlers[event.packageName]?.let { h -> scope.launch { runCatching { h.onConnected() }.onFailure { LogBook.w("Band app handler failed", it) } } }
+        handlers[event.packageName]?.let { h -> inOrder(event.packageName) { h.onConnected() } }
     }
 
     private fun onMessage(event: Incoming.AppMessage) {
@@ -111,10 +117,16 @@ class BandAppLink(
             send(event.packageName, WELCOME)
         }
         handlers[event.packageName]?.let { h ->
-            scope.launch { runCatching { h.onMessage(event.payload) }.onFailure { LogBook.w("Band app handler failed", it) } }
+            inOrder(event.packageName) { h.onMessage(event.payload) }
             return
         }
         LogBook.i("Message from another band app, ${event.payload.size} bytes")
+    }
+
+    /** Runs [call] on [packageName]'s queue, after the calls queued before it. */
+    private fun inOrder(packageName: String, call: () -> Unit) {
+        val queue = queues.getOrPut(packageName) { Dispatchers.Default.limitedParallelism(1) }
+        scope.launch(queue) { runCatching(call).onFailure { LogBook.w("Band app handler failed", it) } }
     }
 
     /** The `t` of a message, without keeping or logging anything else from it. */

@@ -7,6 +7,10 @@
 // HELLO_TRIES per connection, so an older phone app that never welcomes can't start a ping-pong.
 // "welcome" itself is not passed on to the app.
 //
+// Every hello carries "l", a random launch id made once per createLink (one launch of the app):
+// the phone takes repeated hellos with the same "l" as one, and a new "l" as a new launch.
+// Phones that don't know "l" ignore it.
+//
 // Messages are JSON objects with a "t" field naming them; on the band, onmessage gets
 // {data: "<JSON text>"}.
 
@@ -22,6 +26,7 @@ const HELLO_TRIES = 6
  * Returns { send(obj), stop() }; call stop() from onDestroy.
  */
 export function createLink(interconnect, opts) {
+  const launch = Date.now().toString(36) + Math.random().toString(36).substr(2, 6)
   let conn = null
   let welcomed = false
   let timer = null
@@ -38,6 +43,7 @@ export function createLink(interconnect, opts) {
     const hello = { t: 'hello' }
     const extra = opts.hello || {}
     Object.keys(extra).forEach((k) => { hello[k] = extra[k] })
+    hello.l = launch
     send(hello)
   }
 
