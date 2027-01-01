@@ -3,6 +3,16 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+/**
+ * The Google Home APIs SDK's version in homeapis-sdk/ at the repository root, or null when it isn't
+ * there. Google gives the SDK only to signed-in developers, as a local Maven repository
+ * (docs/google-home.md); without it, Lights says this build can't reach Google Home.
+ */
+val homeApisVersion: String? = rootProject.file("homeapis-sdk/com/google/android/gms/play-services-home")
+    .listFiles { f -> f.isDirectory }
+    ?.map { it.name }
+    ?.maxWithOrNull(compareBy<String>({ it.substringBefore('.').toIntOrNull() ?: 0 }, { it }))
+
 android {
     namespace = "club.touchtech.openmemeband"
     // 37.1: Compose 1.13 needs the API 37 minor release to compile against. targetSdk stays 37.
@@ -83,6 +93,8 @@ android {
         // without them just don't offer the bundled install.
         getByName("main") {
             assets.directories.add("build/generated/bandapps")
+            // Lights talks to Google Home only when the Home APIs SDK is in homeapis-sdk/.
+            kotlin.directories.add(if (homeApisVersion != null) "src/homeapis/kotlin" else "src/nohomeapis/kotlin")
         }
     }
 }
@@ -110,6 +122,14 @@ dependencies {
     // Reads the password-protected Mi Fitness export (ZipCrypto or AES). Apache-2.0.
     implementation(libs.zip4j)
     implementation(libs.zxing.core)
+    homeApisVersion?.let {
+        implementation("com.google.android.gms:play-services-home:$it")
+        // The device types and traits (lights, on/off, level control) come separately.
+        implementation("com.google.android.gms:play-services-home-types:$it")
+        // The SDK is built against kotlinx-coroutines 1.11 (its POM says 1.7.3): with the 1.9 the app
+        // otherwise gets, it fails with NoSuchMethodError on Job.cancel and Mutex.unlock.
+        implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    }
 
     testImplementation(kotlin("test-junit5"))
     testImplementation(platform(libs.junit.bom))

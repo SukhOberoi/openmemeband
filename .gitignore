@@ -28,3 +28,6 @@ tools/re/
 
 # Kotlin build session data
 .kotlin/
+
+# Google Home APIs SDK: only given to signed-in developers, never commit (docs/google-home.md)
+homeapis-sdk/

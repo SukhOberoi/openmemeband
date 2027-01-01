@@ -75,6 +75,7 @@ import club.touchtech.openmemeband.ui.band.AlarmsScreen
 import club.touchtech.openmemeband.ui.band.AllFacesScreen
 import club.touchtech.openmemeband.ui.band.BandTab
 import club.touchtech.openmemeband.ui.band.FacesAppsScreen
+import club.touchtech.openmemeband.ui.band.LightsScreen
 import club.touchtech.openmemeband.ui.band.QrCodesScreen
 import club.touchtech.openmemeband.ui.band.StoreScreen
 import club.touchtech.openmemeband.ui.band.TasksScreen
@@ -429,6 +430,7 @@ private fun RouteScreen(route: Route) {
         Route.Navigation -> NavigationScreen()
         Route.QrCodes -> QrCodesScreen()
         Route.LiftLog -> LiftLogScreen()
+        Route.Lights -> LightsScreen()
         Route.DisplayLock -> DisplayLockScreen()
         Route.BandLayout -> BandLayoutScreen()
         Route.WeatherMusic -> WeatherMusicScreen()

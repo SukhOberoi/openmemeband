@@ -52,6 +52,7 @@ sealed interface Route {
     data object Navigation : Route
     data object QrCodes : Route
     data object LiftLog : Route
+    data object Lights : Route
     data object DisplayLock : Route
     data object BandLayout : Route
     data object WeatherMusic : Route

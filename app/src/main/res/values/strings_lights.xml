@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lights: the phone side of the Lights band app (bandapp/lights), through Google Home. -->
+    <string name="lights_title">Lights</string>
+    <string name="lights_subtitle">From Google Home</string>
+    <string name="lights_row_sub">Switch your Google Home lights from the band</string>
+    <string name="lights_app_desc">Switch and dim your smart lights from your wrist</string>
+    <string name="lights_open">Lights</string>
+
+    <string name="lights_install_title">Put Lights on your band</string>
+    <string name="lights_install_body">Turn lights on and off and change their brightness from the band. Your phone passes each change to Google Home.</string>
+    <string name="lights_install_missing">This build doesn\'t carry the band app. Build bandapp/lights and install it from Faces &amp; apps.</string>
+
+    <string name="lights_connect_title">Connect Google Home</string>
+    <string name="lights_connect_body">Let OpenMemeBand see the lights in your home. Google asks which home to share; you can take it back any time in the Google Home app.</string>
+    <string name="lights_connect">Connect</string>
+    <string name="lights_connect_failed">Google Home wasn\'t connected</string>
+    <string name="lights_checking">Checking Google Home…</string>
+    <string name="lights_failed_title">Can\'t reach Google Home</string>
+    <string name="lights_retry">Try again</string>
+    <string name="lights_unavailable_title">This build can\'t reach Google Home</string>
+    <string name="lights_unavailable_body">Google gives its Home APIs SDK only to signed-in developers. Build the app with it to use Lights; see docs/google-home.md.</string>
+
+    <string name="lights_empty_title">No lights in your home</string>
+    <string name="lights_empty_body">Lights you add in the Google Home app show up here.</string>
+    <string name="lights_in_home">In your home</string>
+    <string name="lights_on">On</string>
+    <string name="lights_on_level">On · %1$d%%</string>
+    <string name="lights_off">Off</string>
+    <string name="lights_offline">Offline</string>
+    <string name="lights_change_failed">Couldn\'t change the light</string>
+    <string name="lights_band_limit">The band shows the first %1$d.</string>
+
+    <string name="lights_open_on_band">Open on band</string>
+    <string name="lights_opening">Opening Lights on the band</string>
+    <string name="lights_update">Update the band app to %1$s</string>
+    <string name="lights_how_note">The band asks your phone, and your phone asks Google Home, so keep the phone connected and online.</string>
+</resources>

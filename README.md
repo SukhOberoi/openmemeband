@@ -24,7 +24,7 @@ OpenMemeBand is an independent project. It is not made by, endorsed by or affili
 - **On the band**: weather, music control, alarms, tasks, world clocks, calendar and favourite contacts, watch faces and band apps.
 - **Health**: activity, heart rate, sleep and workouts synced from the band, with trends such as training load, HRV and a daily readiness score, and a history of the band's health alerts.
 - **Your data stays yours**: stored on the phone, with export to Health Connect and GPX/TCX, and import of a Mi Fitness personal-data export. No accounts, ads or tracking. Only three things go online: weather, which sends the place's coordinates (rounded to about 1 km) to [Open-Meteo](https://open-meteo.com); the update check, which downloads the latest release's details and APK from GitHub (once a day while the app is open; it can be turned off); and, only if you turn it on, the community face store at store.omb.touchtech.club, which gets the IDs of the watch faces on your band and a random ID made just for the store. A later version will offer anonymous crash reports, only if you agree. See the [privacy policy](PRIVACY.md).
-- **Band apps**: Navigate (turn-by-turn directions on the band) and QR codes, installed from the app.
+- **Band apps**: Navigate (turn-by-turn directions on the band), QR codes, and Lights (switch, dim and colour your Google Home lights), installed from the app. Lights needs a build with Google's Home APIs SDK; see [Google Home lights](docs/google-home.md).
 
 ## Supported devices
 
@@ -91,6 +91,7 @@ To move to a new phone or reinstall, use Settings → Data → **Back up** and *
 ## Docs
 
 - [Band protocol and file formats](docs/protocol/README.md)
+- [Google Home lights](docs/google-home.md)
 - [Contributing](CONTRIBUTING.md)
 - [Privacy policy](PRIVACY.md)
 
@@ -100,7 +101,7 @@ To move to a new phone or reinstall, use Settings → Data → **Back up** and *
 ./gradlew :app:assembleDebug
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md#development-setup) for tests and lint. The band apps under `bandapp/` are built with Node (`npm ci --ignore-scripts && npx aiot build` in each folder). To bundle Navigate, QR codes and LiftLog into the APK, copy their `.rpk` files to `app/build/generated/bandapps/bandapps/` as `omb-nav.rpk`, `omb-qr.rpk` and `omb-liftlog.rpk` first, as CI does. `FacePreviewTest` can also check sample watch faces from a local folder set in `OMB_SAMPLE_FACES`; they are never committed.
+See [CONTRIBUTING.md](CONTRIBUTING.md#development-setup) for tests and lint. The band apps under `bandapp/` are built with Node (`npm ci --ignore-scripts && npx aiot build` in each folder). To bundle Navigate, QR codes, Lights and LiftLog into the APK, copy their `.rpk` files to `app/build/generated/bandapps/bandapps/` as `omb-nav.rpk`, `omb-qr.rpk`, `omb-lights.rpk` and `omb-liftlog.rpk` first, as CI does. `FacePreviewTest` can also check sample watch faces from a local folder set in `OMB_SAMPLE_FACES`; they are never committed.
 
 ## Support
 

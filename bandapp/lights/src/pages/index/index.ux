@@ -1,0 +1,911 @@
+<template>
+  <!-- Halo palette, with a warm accent for lights that are on. One page: a status screen, the
+       list of lights, one light, or one light's brightness or colour. -->
+  <div class="page" style="height: {{ pageH }}px;">
+    <div if="{{ state === 'waiting' || state === 'off' || state === 'setup' || state === 'none' || state === 'error' }}" class="column" style="height: {{ pageH }}px;">
+      <image class="statusIcon" src="/common/bulb.png"></image>
+      <text class="statusTitle">{{ statusTitle }}</text>
+      <text class="statusDetail">{{ statusDetail }}</text>
+    </div>
+
+    <scroll if="{{ state === 'list' }}" class="listPage" scroll-y="true" style="height: {{ pageH }}px;">
+      <text class="label">LIGHTS</text>
+      <div for="{{ (n, row) in rows }}" class="row">
+        <div class="rowInfo" onclick="openAt(n)">
+          <text class="rowName">{{ row.n }}</text>
+          <text class="{{ row.on ? 'rowStateOn' : 'rowState' }}">{{ row.sub }}</text>
+        </div>
+        <div class="{{ row.on ? 'toggleOn' : 'toggle' }}" onclick="toggleAt(n)">
+          <div class="{{ row.on ? 'knobOn' : 'knob' }}"></div>
+        </div>
+      </div>
+      <text if="{{ note }}" class="listNote">{{ note }}</text>
+    </scroll>
+
+    <div if="{{ state === 'light' }}" class="column" style="height: {{ pageH }}px;">
+      <text class="lightName">{{ cur.n }}</text>
+      <text class="lightSub">{{ cur.sub }}</text>
+      <div class="{{ cur.on ? 'powerOn' : 'power' }}" onclick="toggleCurrent">
+        <text class="{{ cur.on ? 'powerTextOn' : 'powerText' }}">{{ cur.on ? 'ON' : 'OFF' }}</text>
+      </div>
+      <div if="{{ cur.dim || cur.tint }}" class="tools">
+        <div if="{{ cur.dim }}" class="tool" onclick="openLevel">
+          <text class="toolValue">{{ cur.b }}%</text>
+          <text class="toolLabel">Brightness</text>
+        </div>
+        <div if="{{ cur.tint }}" class="tool" onclick="openColour">
+          <div class="swatch" style="background-color: {{ cur.rgb }};"></div>
+          <text class="toolLabel">Colour</text>
+        </div>
+      </div>
+      <text class="lightNote">{{ note }}</text>
+      <div if="{{ rows.length > 1 }}" class="back" onclick="closeLight">
+        <text class="backText">All lights</text>
+      </div>
+    </div>
+
+    <!-- Brightness: tap or drag on the bar; the level is where the finger is. The touch area
+         sits on top of the bar with nothing inside it, so offsetY is measured from its top. -->
+    <div if="{{ state === 'level' }}" class="sub" style="height: {{ pageH }}px;">
+      <text class="subTitle">{{ cur.b }}%</text>
+      <div class="bar">
+        <div class="barFill" style="top: {{ barH - cur.fill }}px; height: {{ cur.fill }}px; border-radius: {{ cur.fillR }}px;"></div>
+      </div>
+      <div class="touch" ontouchstart="slide" ontouchmove="slide" ontouchend="slideEnd"></div>
+      <text class="subNote">{{ note }}</text>
+      <div class="done" onclick="closeSub">
+        <text class="doneText">Done</text>
+      </div>
+    </div>
+
+    <!-- Colour: whites from warm (bottom) to cool (top), or the colours of the rainbow. -->
+    <div if="{{ state === 'colour' }}" class="sub" style="height: {{ pageH }}px;">
+      <div if="{{ cur.ct && cur.hs }}" class="tabs">
+        <div class="{{ tab === 'ct' ? 'tabOn' : 'tab' }}" onclick="showWhites">
+          <text class="{{ tab === 'ct' ? 'tabTextOn' : 'tabText' }}">White</text>
+        </div>
+        <div class="{{ tab === 'hs' ? 'tabOn' : 'tab' }}" onclick="showColours">
+          <text class="{{ tab === 'hs' ? 'tabTextOn' : 'tabText' }}">Colour</text>
+        </div>
+      </div>
+      <text if="{{ !(cur.ct && cur.hs) }}" class="subTitleSmall">{{ tab === 'ct' ? 'White' : 'Colour' }}</text>
+      <div class="bar">
+        <div for="{{ seg in strip }}" class="seg" style="top: {{ seg.t }}px; height: {{ seg.h }}px; background-color: {{ seg.c }};"></div>
+        <div if="{{ markT >= 0 }}" class="mark" style="top: {{ markT }}px;"></div>
+      </div>
+      <div class="touch" ontouchstart="slide" ontouchmove="slide" ontouchend="slideEnd"></div>
+      <text class="subNote">{{ note || colourLabel }}</text>
+      <div class="done" onclick="closeSub">
+        <text class="doneText">Done</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style>
+.page {
+  width: 212px;
+  height: 520px;
+  background-color: #000000;
+}
+.column {
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  width: 212px;
+  height: 520px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 0px 14px 0px 14px;
+}
+.statusIcon {
+  width: 96px;
+  height: 96px;
+}
+.statusTitle {
+  width: 184px;
+  margin-top: 20px;
+  font-size: 22px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+.statusDetail {
+  width: 184px;
+  margin-top: 8px;
+  font-size: 16px;
+  color: #8c8c8c;
+  text-align: center;
+}
+.listPage {
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  width: 212px;
+  height: 520px;
+  flex-direction: column;
+  padding: 40px 14px 90px 14px;
+}
+.label {
+  height: 28px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #8c8c8c;
+  text-align: center;
+}
+.row {
+  height: 64px;
+  margin-top: 8px;
+  padding: 0px 8px 0px 12px;
+  border-radius: 18px;
+  background-color: #1a1a1a;
+  flex-direction: row;
+  align-items: center;
+}
+.rowInfo {
+  width: 106px;
+  height: 64px;
+  flex-direction: column;
+  justify-content: center;
+}
+.rowName {
+  width: 106px;
+  font-size: 18px;
+  color: #ffffff;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+.rowState {
+  width: 106px;
+  font-size: 14px;
+  color: #8c8c8c;
+  lines: 1;
+}
+.rowStateOn {
+  width: 106px;
+  font-size: 14px;
+  color: #ffc845;
+  lines: 1;
+}
+.toggle {
+  width: 54px;
+  height: 32px;
+  margin-left: 4px;
+  border-radius: 16px;
+  background-color: #3a3a3a;
+  flex-direction: row;
+  align-items: center;
+  padding: 0px 4px 0px 4px;
+}
+.toggleOn {
+  width: 54px;
+  height: 32px;
+  margin-left: 4px;
+  border-radius: 16px;
+  background-color: #ffc845;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0px 4px 0px 4px;
+}
+.knob {
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background-color: #8c8c8c;
+}
+.knobOn {
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background-color: #000000;
+}
+.listNote {
+  margin-top: 12px;
+  font-size: 14px;
+  color: #ff8a80;
+  text-align: center;
+}
+.lightName {
+  width: 184px;
+  font-size: 22px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+  lines: 2;
+  text-overflow: ellipsis;
+}
+.lightSub {
+  width: 184px;
+  margin-top: 4px;
+  font-size: 15px;
+  color: #8c8c8c;
+  text-align: center;
+}
+.power {
+  width: 128px;
+  height: 128px;
+  margin-top: 20px;
+  border-radius: 64px;
+  background-color: #1a1a1a;
+  border-width: 3px;
+  border-color: #3a3a3a;
+  justify-content: center;
+  align-items: center;
+}
+.powerOn {
+  width: 128px;
+  height: 128px;
+  margin-top: 20px;
+  border-radius: 64px;
+  background-color: #ffc845;
+  border-width: 3px;
+  border-color: #ffc845;
+  justify-content: center;
+  align-items: center;
+}
+.powerText {
+  font-size: 34px;
+  font-weight: bold;
+  color: #ffffff;
+}
+.powerTextOn {
+  font-size: 34px;
+  font-weight: bold;
+  color: #000000;
+}
+.lightNote {
+  width: 184px;
+  height: 22px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: #ff8a80;
+  text-align: center;
+}
+.back {
+  width: 140px;
+  height: 44px;
+  margin-top: 8px;
+  border-radius: 22px;
+  background-color: #1a1a1a;
+  justify-content: center;
+  align-items: center;
+}
+.backText {
+  font-size: 18px;
+  color: #ffffff;
+  text-align: center;
+}
+.tools {
+  width: 184px;
+  margin-top: 18px;
+  flex-direction: row;
+  justify-content: center;
+}
+.tool {
+  width: 84px;
+  height: 84px;
+  margin: 0px 5px 0px 5px;
+  border-radius: 26px;
+  background-color: #1a1a1a;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.toolValue {
+  height: 30px;
+  font-size: 22px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+.swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  border-width: 2px;
+  border-color: #3a3a3a;
+}
+.toolLabel {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #8c8c8c;
+  text-align: center;
+}
+.sub {
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  width: 212px;
+  height: 520px;
+}
+.subTitle {
+  position: absolute;
+  left: 0px;
+  top: 30px;
+  width: 212px;
+  height: 44px;
+  font-size: 34px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+.subTitleSmall {
+  position: absolute;
+  left: 0px;
+  top: 40px;
+  width: 212px;
+  font-size: 18px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+.bar {
+  position: absolute;
+  left: 56px;
+  top: 84px;
+  width: 100px;
+  height: 320px;
+  border-radius: 28px;
+  background-color: #2a2a2a;
+}
+.barFill {
+  position: absolute;
+  left: 0px;
+  width: 100px;
+  border-radius: 28px;
+  background-color: #ffc845;
+}
+.seg {
+  position: absolute;
+  left: 0px;
+  width: 100px;
+}
+.mark {
+  position: absolute;
+  left: -6px;
+  width: 112px;
+  height: 8px;
+  border-radius: 4px;
+  border-width: 2px;
+  border-color: #000000;
+  background-color: #ffffff;
+}
+.touch {
+  position: absolute;
+  left: 36px;
+  top: 84px;
+  width: 140px;
+  height: 320px;
+}
+.subNote {
+  position: absolute;
+  left: 24px;
+  top: 412px;
+  width: 164px;
+  height: 22px;
+  font-size: 15px;
+  color: #d6d6d6;
+  text-align: center;
+  lines: 1;
+}
+.done {
+  position: absolute;
+  left: 56px;
+  top: 442px;
+  width: 100px;
+  height: 40px;
+  border-radius: 20px;
+  background-color: #1a1a1a;
+  justify-content: center;
+  align-items: center;
+}
+.doneText {
+  font-size: 16px;
+  color: #ffffff;
+  text-align: center;
+}
+.tabs {
+  position: absolute;
+  left: 30px;
+  top: 34px;
+  width: 152px;
+  height: 36px;
+  border-radius: 18px;
+  background-color: #1a1a1a;
+  flex-direction: row;
+  align-items: center;
+  padding: 0px 3px 0px 3px;
+}
+.tab {
+  width: 73px;
+  height: 30px;
+  border-radius: 15px;
+  justify-content: center;
+  align-items: center;
+}
+.tabOn {
+  width: 73px;
+  height: 30px;
+  border-radius: 15px;
+  background-color: #ffffff;
+  justify-content: center;
+  align-items: center;
+}
+.tabText {
+  font-size: 14px;
+  color: #8c8c8c;
+  text-align: center;
+}
+.tabTextOn {
+  font-size: 14px;
+  font-weight: bold;
+  color: #000000;
+  text-align: center;
+}
+</style>
+
+<script>
+import { createLink } from '../../../../shared/link.js'
+import { DESIGN_W, DESIGN_H, readPageHeight } from '../../../../shared/screen.js'
+
+// Each module on its own: a missing one must not take the page down.
+let interconnect = null
+let vibrator = null
+let device = null
+try { interconnect = require('@system.interconnect') } catch (e) {}
+try { vibrator = require('@system.vibrator') } catch (e) {}
+try { device = require('@system.device') } catch (e) {}
+
+// The band can't reach the network (no system.fetch), so the phone does the talking to Google
+// Home and this page only shows what it says (bandapp/README.md, "Lights' messages").
+const MAX_LIGHTS = 12
+// A change the phone hasn't confirmed by then is shown as failed.
+const CONFIRM_MS = 8000
+const NOTE_MS = 4000
+// The brightness bar and the colour strip (.bar and .touch in the style).
+const BAR_H = 320
+const SEGMENTS = 32
+const MARK_H = 8
+// Whites in 100 K steps; Google Home's usual range when the light doesn't say.
+const K_STEP = 100
+const DEFAULT_WHITES = [2000, 6500]
+
+const STATUS = {
+  waiting: ['Waiting for the phone…', 'Keep OpenMemeBand open on your phone'],
+  off: ['Phone disconnected', 'Reconnecting…'],
+  setup: ['Connect Google Home', 'Open Lights in OpenMemeBand on your phone'],
+  none: ['No lights found', 'Add lights to your home in Google Home'],
+  error: ["Can't reach Google Home", 'Check your phone is online']
+}
+
+let link = null
+let lights = [] // [{i, n, on, b, o, ct, hs, k, h, m}] as the phone last sent them
+let pending = {} // id -> {on?, b?, k?, h?, m?, at}: changes sent and not yet confirmed
+let confirmTimer = null
+let noteTimer = null
+let currentId = null
+let firstList = true
+// Touch offsets come in screen pixels; layout px are DESIGN_W to the screen's width. 1 on a Band 10.
+let pxPerUnit = 1
+let sliding = null // the value under the finger while it's down
+
+function clean(l) {
+  if (!l || typeof l.i !== 'string' || !l.i) return null
+  const num = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi ? Math.round(v) : -1
+  let ct = null
+  if (Array.isArray(l.ct) && l.ct.length === 2 && typeof l.ct[0] === 'number' && typeof l.ct[1] === 'number' && l.ct[0] < l.ct[1]) {
+    ct = [Math.round(l.ct[0]), Math.round(l.ct[1])]
+  }
+  return {
+    i: l.i,
+    n: typeof l.n === 'string' && l.n ? l.n : 'Light',
+    on: l.on === true,
+    b: typeof l.b === 'number' && l.b >= 0 ? Math.max(1, Math.min(100, Math.round(l.b))) : -1,
+    o: l.o !== false,
+    ct: ct,
+    hs: l.hs === true,
+    k: num(l.k, 1000, 10000),
+    h: num(l.h, 0, 359),
+    m: l.m === 'ct' || l.m === 'hs' ? l.m : ''
+  }
+}
+
+function find(id) {
+  for (let k = 0; k < lights.length; k++) if (lights[k].i === id) return lights[k]
+  return null
+}
+
+function hex2(v) {
+  const s = Math.max(0, Math.min(255, Math.round(v))).toString(16)
+  return s.length < 2 ? '0' + s : s
+}
+function rgb(r, g, b) { return '#' + hex2(r) + hex2(g) + hex2(b) }
+
+// A fully saturated, full-brightness colour.
+function hueRgb(h) {
+  const x = 1 - Math.abs(((h / 60) % 2) - 1)
+  const c = [[1, x, 0], [x, 1, 0], [0, 1, x], [0, x, 1], [x, 0, 1], [1, 0, x]][Math.floor(h / 60) % 6]
+  return rgb(c[0] * 255, c[1] * 255, c[2] * 255)
+}
+
+// Roughly how a white of k kelvin looks, between candlelight orange and a bluish daylight.
+const WHITE_STOPS = [[2000, [255, 147, 41]], [2700, [255, 169, 87]], [3500, [255, 197, 143]], [4500, [255, 228, 206]], [5500, [255, 244, 236]], [6500, [230, 236, 255]]]
+function whiteRgb(k) {
+  if (k <= WHITE_STOPS[0][0]) return rgb.apply(null, WHITE_STOPS[0][1])
+  for (let j = 1; j < WHITE_STOPS.length; j++) {
+    const [k1, c1] = WHITE_STOPS[j]
+    if (k <= k1) {
+      const [k0, c0] = WHITE_STOPS[j - 1]
+      const t = (k - k0) / (k1 - k0)
+      return rgb(c0[0] + (c1[0] - c0[0]) * t, c0[1] + (c1[1] - c0[1]) * t, c0[2] + (c1[2] - c0[2]) * t)
+    }
+  }
+  return rgb.apply(null, WHITE_STOPS[WHITE_STOPS.length - 1][1])
+}
+
+const HUE_NAMES = [[15, 'Red'], [45, 'Orange'], [70, 'Yellow'], [160, 'Green'], [200, 'Cyan'], [260, 'Blue'], [290, 'Purple'], [340, 'Pink'], [360, 'Red']]
+function hueName(h) {
+  for (let j = 0; j < HUE_NAMES.length; j++) if (h < HUE_NAMES[j][0]) return HUE_NAMES[j][1]
+  return 'Red'
+}
+function whiteName(k) {
+  return k + ' K · ' + (k < 3500 ? 'Warm' : k < 5000 ? 'Neutral' : 'Cool')
+}
+
+// The fill's corners: round like the bar's, but never more than half its height.
+const BAR_R = 28
+function cornerFor(h) { return Math.min(BAR_R, Math.floor(h / 2)) }
+
+// A light as shown: what the phone said, with any change still on its way laid over it.
+function shown(l) {
+  const p = pending[l.i] || {}
+  const pick = (f) => p[f] !== undefined ? p[f] : l[f]
+  const on = pick('on')
+  const b = pick('b')
+  const k = pick('k')
+  const h = pick('h')
+  const m = pick('m')
+  const whites = l.ct || null
+  let sub = 'Offline'
+  if (l.o) sub = on ? (b >= 0 ? 'On · ' + b + '%' : 'On') : 'Off'
+  // The swatch: what it's showing, or what it can show.
+  let colour = '#ffffff'
+  if ((m === 'hs' || !whites) && l.hs && h >= 0) colour = hueRgb(h)
+  else if (whites && k >= 0) colour = whiteRgb(k)
+  return {
+    i: l.i,
+    n: l.n,
+    on: on && l.o,
+    b: b,
+    dim: b >= 0 && l.o,
+    fill: b >= 0 ? Math.round((BAR_H * b) / 100) : 0,
+    fillR: b >= 0 ? cornerFor(Math.round((BAR_H * b) / 100)) : 0,
+    ct: !!whites && l.o,
+    hs: l.hs && l.o,
+    tint: (!!whites || l.hs) && l.o,
+    whites: whites || DEFAULT_WHITES,
+    k: k,
+    h: h,
+    m: m,
+    rgb: colour,
+    sub: sub
+  }
+}
+
+// The strip for a tab, top to bottom: cool to warm whites, or red round to red.
+function stripFor(tab, cur) {
+  const segH = BAR_H / SEGMENTS
+  const out = []
+  for (let j = 0; j < SEGMENTS; j++) {
+    const f = (j + 0.5) / SEGMENTS
+    const c = tab === 'ct' ? whiteRgb(kelvinAt(f, cur.whites)) : hueRgb(Math.round(f * 359))
+    out.push({ t: Math.round(j * segH), h: Math.round((j + 1) * segH) - Math.round(j * segH), c: c })
+  }
+  return out
+}
+
+// Where on the bar (0 top, 1 bottom) a value sits, and the value at a place.
+function kelvinAt(f, whites) {
+  const k = whites[1] - f * (whites[1] - whites[0])
+  return Math.max(whites[0], Math.min(whites[1], Math.round(k / K_STEP) * K_STEP))
+}
+function markFor(tab, cur) {
+  let f = -1
+  if (tab === 'ct' && cur.k >= 0) f = (cur.whites[1] - Math.max(cur.whites[0], Math.min(cur.whites[1], cur.k))) / (cur.whites[1] - cur.whites[0])
+  if (tab === 'hs' && cur.h >= 0) f = cur.h / 359
+  return f < 0 ? -1 : Math.round(f * (BAR_H - MARK_H))
+}
+
+// The place of a touch on the bar, 0 (top) to 1 (bottom); null without one.
+function placeOf(evt) {
+  const list = evt && ((evt.touches && evt.touches.length && evt.touches) || evt.changedTouches)
+  const t = list && list[0]
+  if (!t) return null
+  const y = typeof t.offsetY === 'number' ? t.offsetY / pxPerUnit : null
+  if (y === null) return null
+  return Math.max(0, Math.min(1, y / BAR_H))
+}
+
+function buzz() {
+  if (!vibrator) return
+  try { vibrator.vibrate({ mode: 'short' }) } catch (e) {}
+}
+
+export default {
+  private: {
+    state: 'waiting',
+    pageH: DESIGN_H,
+    barH: BAR_H,
+    statusTitle: STATUS.waiting[0],
+    statusDetail: STATUS.waiting[1],
+    rows: [],
+    cur: { i: '', n: '', on: false, b: -1, dim: false, fill: 0, fillR: 0, ct: false, hs: false, tint: false, whites: DEFAULT_WHITES, k: -1, h: -1, m: '', rgb: '#ffffff', sub: '' },
+    tab: 'ct',
+    strip: [],
+    markT: -1,
+    colourLabel: '',
+    note: ''
+  },
+
+  onInit() {
+    readPageHeight(device, (h) => { this.pageH = h })
+    if (device && typeof device.getInfo === 'function') {
+      try {
+        device.getInfo({
+          success: (d) => {
+            const w = d && Number(d.screenWidth)
+            if (w > 0 && w < 1000) pxPerUnit = w / DESIGN_W
+          },
+          fail: () => {}
+        })
+      } catch (e) {}
+    }
+    link = createLink(interconnect, {
+      hello: { v: 1 },
+      onMessage: (msg) => this.onMessage(msg),
+      onClose: () => this.showStatus('off')
+    })
+  },
+
+  onShow() {
+    // Back from the background: someone may have switched a light meanwhile.
+    if (link && this.state !== 'waiting' && this.state !== 'off') link.send({ t: 'get' })
+  },
+
+  onDestroy() {
+    if (confirmTimer) clearTimeout(confirmTimer)
+    if (noteTimer) clearTimeout(noteTimer)
+    if (link) link.stop()
+  },
+
+  onBackPress() {
+    if (this.state === 'level' || this.state === 'colour') {
+      this.closeSub()
+      return true
+    }
+    if (this.state === 'light' && this.rows.length > 1) {
+      this.closeLight()
+      return true
+    }
+    return false
+  },
+
+  onMessage(msg) {
+    if (msg.t === 'lights') this.onLights(msg)
+    else if (msg.t === 'light') this.onLight(msg)
+    else if (msg.t === 'fail') this.onFail(msg)
+  },
+
+  onLights(msg) {
+    if (msg.s !== 'ok') {
+      lights = []
+      pending = {}
+      this.showStatus(STATUS[msg.s] ? msg.s : 'error')
+      return
+    }
+    const list = []
+    const seen = {}
+    const l = Array.isArray(msg.l) ? msg.l : []
+    for (let k = 0; k < l.length && list.length < MAX_LIGHTS; k++) {
+      const c = clean(l[k])
+      if (c && !seen[c.i]) { seen[c.i] = true; list.push(c) }
+    }
+    lights = list
+    Object.keys(pending).forEach((id) => { if (!seen[id]) delete pending[id] })
+    if (!lights.length) { this.showStatus('none'); return }
+    if (this.onLightScreens() && find(currentId)) { this.refresh(); return }
+    // One light: straight to it. More: the list, unless a light is open.
+    if (lights.length === 1 && (firstList || this.state !== 'list')) this.openLight(lights[0].i)
+    else this.showList()
+    firstList = false
+  },
+
+  onLight(msg) {
+    const c = clean(msg)
+    if (!c) return
+    let k = -1
+    for (let j = 0; j < lights.length; j++) if (lights[j].i === c.i) k = j
+    if (k < 0) return
+    lights[k] = c
+    // The phone's word on this light: what it says now is what it is.
+    delete pending[c.i]
+    this.refresh()
+  },
+
+  onFail(msg) {
+    if (typeof msg.i === 'string') delete pending[msg.i]
+    this.say(typeof msg.m === 'string' && msg.m ? msg.m : "Couldn't change the light")
+    this.refresh()
+  },
+
+  onLightScreens() {
+    return this.state === 'light' || this.state === 'level' || this.state === 'colour'
+  },
+
+  showStatus(s) {
+    this.statusTitle = STATUS[s][0]
+    this.statusDetail = STATUS[s][1]
+    this.state = s
+    currentId = null
+    sliding = null
+  },
+
+  showList() {
+    currentId = null
+    this.rows = lights.map(shown)
+    this.state = 'list'
+  },
+
+  // Draws the open screen again from the lights and what's still pending.
+  refresh() {
+    this.rows = lights.map(shown)
+    if (!this.onLightScreens()) return
+    const l = find(currentId)
+    if (!l) { this.showList(); return }
+    const cur = shown(l)
+    // While a finger is on the bar, it decides what the bar shows.
+    if (sliding) Object.keys(sliding).forEach((f) => { cur[f] = sliding[f] })
+    if (sliding && sliding.b !== undefined) {
+      cur.fill = Math.round((BAR_H * sliding.b) / 100)
+      cur.fillR = cornerFor(cur.fill)
+    }
+    this.cur = cur
+    if (this.state === 'colour') {
+      this.markT = markFor(this.tab, cur)
+      this.colourLabel = this.tab === 'ct' ? (cur.k >= 0 ? whiteName(cur.k) : 'Pick a white') : (cur.h >= 0 ? hueName(cur.h) : 'Pick a colour')
+    }
+  },
+
+  openAt(n) {
+    const row = this.rows[n]
+    if (row) this.openLight(row.i)
+  },
+
+  openLight(id) {
+    const l = find(id)
+    if (!l) return
+    currentId = id
+    this.rows = lights.map(shown)
+    this.cur = shown(l)
+    this.note = ''
+    this.state = 'light'
+  },
+
+  closeLight() {
+    this.note = ''
+    this.showList()
+  },
+
+  openLevel() {
+    if (!this.cur.dim) return
+    this.note = ''
+    this.state = 'level'
+  },
+
+  openColour() {
+    const cur = this.cur
+    if (!cur.tint) return
+    // The tab for what the light is showing, else the one it has.
+    this.setTab(cur.ct && (cur.m === 'ct' || !cur.hs || (cur.m !== 'hs' && cur.h < 0)) ? 'ct' : 'hs')
+    this.note = ''
+    this.state = 'colour'
+    this.refresh()
+  },
+
+  showWhites() { this.setTab('ct'); this.refresh() },
+
+  showColours() { this.setTab('hs'); this.refresh() },
+
+  setTab(tab) {
+    this.tab = tab
+    this.strip = stripFor(tab, this.cur)
+  },
+
+  closeSub() {
+    sliding = null
+    this.state = 'light'
+    this.refresh()
+  },
+
+  // A finger down or moving on the bar: show the value under it, send nothing yet.
+  slide(evt) {
+    const f = placeOf(evt)
+    if (f === null) return
+    const cur = this.cur
+    if (this.state === 'level') sliding = { b: Math.max(1, Math.round((1 - f) * 100)), on: true }
+    else if (this.tab === 'ct') sliding = { k: kelvinAt(f, cur.whites), m: 'ct' }
+    else sliding = { h: Math.round(f * 359), m: 'hs' }
+    this.refresh()
+  },
+
+  // The finger lifted: what it was on goes to the light, once.
+  slideEnd(evt) {
+    if (placeOf(evt) !== null) this.slide(evt)
+    const chosen = sliding
+    sliding = null
+    if (!chosen || !currentId) return
+    const l = find(currentId)
+    if (!l || !l.o) return
+    if (chosen.b !== undefined) this.change(currentId, { b: chosen.b, on: true }, { b: chosen.b })
+    else if (chosen.k !== undefined) this.change(currentId, { k: chosen.k, m: 'ct' }, { k: chosen.k })
+    else this.change(currentId, { h: chosen.h, m: 'hs' }, { h: chosen.h })
+  },
+
+  toggleAt(n) {
+    const row = this.rows[n]
+    if (row) this.toggle(row.i)
+  },
+
+  toggleCurrent() {
+    if (currentId) this.toggle(currentId)
+  },
+
+  toggle(id) {
+    const l = find(id)
+    if (!l) return
+    if (!l.o) { this.say('That light is offline'); return }
+    const on = !shown(l).on
+    this.change(id, { on }, { on })
+    buzz()
+  },
+
+  // Shows [what] straight away and sends [fields] to the phone.
+  change(id, what, fields) {
+    const p = pending[id] || {}
+    Object.keys(what).forEach((f) => { p[f] = what[f] })
+    p.at = Date.now()
+    pending[id] = p
+    this.refresh()
+    const msg = { t: 'set', i: id }
+    Object.keys(fields).forEach((f) => { msg[f] = fields[f] })
+    this.send(msg)
+  },
+
+  send(msg) {
+    if (link) link.send(msg)
+    this.note = ''
+    // Anything the phone hasn't confirmed in time goes back to what it last said.
+    if (confirmTimer) clearTimeout(confirmTimer)
+    confirmTimer = setTimeout(() => {
+      confirmTimer = null
+      const now = Date.now()
+      let late = false
+      Object.keys(pending).forEach((id) => {
+        if (now - pending[id].at >= CONFIRM_MS - 100) { delete pending[id]; late = true }
+      })
+      if (late) {
+        this.say('No answer from your phone')
+        this.refresh()
+      }
+    }, CONFIRM_MS)
+  },
+
+  say(text) {
+    this.note = text
+    if (noteTimer) clearTimeout(noteTimer)
+    noteTimer = setTimeout(() => { noteTimer = null; this.note = '' }, NOTE_MS)
+  }
+}
+</script>

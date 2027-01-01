@@ -500,6 +500,7 @@ class FacesAppsViewModel(application: Application) : BandScreenViewModel(applica
     private val _bundledNav = MutableStateFlow<BundledApp?>(null)
     private val _bundledQr = MutableStateFlow<BundledApp?>(null)
     private val _bundledLiftLog = MutableStateFlow<BundledApp?>(null)
+    private val _bundledLights = MutableStateFlow<BundledApp?>(null)
 
     /** The Navigate .rpk inside this APK; null until read, and in builds without it. */
     val bundledNav: StateFlow<BundledApp?> = _bundledNav.asStateFlow()
@@ -510,12 +511,16 @@ class FacesAppsViewModel(application: Application) : BandScreenViewModel(applica
     /** The LiftLog band app's .rpk inside this APK; null until read, and in builds without it. */
     val bundledLiftLog: StateFlow<BundledApp?> = _bundledLiftLog.asStateFlow()
 
+    /** The Lights .rpk inside this APK; null until read, and in builds without it. */
+    val bundledLights: StateFlow<BundledApp?> = _bundledLights.asStateFlow()
+
     init {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 _bundledNav.value = BundledApps.nav(application)?.also { keepIcon(it) }
                 _bundledQr.value = BundledApps.qr(application)?.also { keepIcon(it) }
                 _bundledLiftLog.value = BundledApps.liftLog(application)?.also { keepIcon(it) }
+                _bundledLights.value = BundledApps.lights(application)?.also { keepIcon(it) }
             }
         }
     }

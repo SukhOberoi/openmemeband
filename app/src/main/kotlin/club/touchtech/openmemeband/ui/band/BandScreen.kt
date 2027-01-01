@@ -228,6 +228,11 @@ fun BandTab(vm: BandTabViewModel = viewModel(), setup: SetupViewModel = viewMode
                     }
                 }
                 if (cycleShown) row { CycleBandRow() }
+                row {
+                    NavRow(stringResource(R.string.lights_title), stringResource(R.string.lights_row_sub), R.drawable.ic_lightbulb, c.sunContainer, c.onSunContainer) {
+                        navigator.push(Route.Lights)
+                    }
+                }
             }
         }
         item { SectionTitle(stringResource(R.string.band_section_customise)) }

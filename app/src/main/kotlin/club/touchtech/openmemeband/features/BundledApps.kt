@@ -24,6 +24,9 @@ object BundledApps {
     /** LiftLog (bandapp/liftlog). */
     const val LIFTLOG_ASSET = "bandapps/omb-liftlog.rpk"
 
+    /** Lights (bandapp/lights). */
+    const val LIGHTS_ASSET = "bandapps/omb-lights.rpk"
+
     private val loaded = java.util.concurrent.ConcurrentHashMap<String, Result<BundledApp?>>()
 
     /** The bundled Navigate, or null when this build has none. Reads the asset once; call off the main thread. */
@@ -34,6 +37,9 @@ object BundledApps {
 
     /** The bundled LiftLog band app, or null when this build has none. Call off the main thread. */
     fun liftLog(context: Context): BundledApp? = get(context, LIFTLOG_ASSET)
+
+    /** The bundled Lights app, or null when this build has none. Call off the main thread. */
+    fun lights(context: Context): BundledApp? = get(context, LIGHTS_ASSET)
 
     private fun get(context: Context, asset: String): BundledApp? =
         loaded.getOrPut(asset) { runCatching { load(context, asset) } }.getOrNull()
