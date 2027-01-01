@@ -1,0 +1,14 @@
+{
+  "name": "omb-liftlog",
+  "version": "0.2.0",
+  "private": true,
+  "description": "OpenMemeBand LiftLog: log the sets of your current LiftLog workout from the band",
+  "license": "MIT",
+  "scripts": {
+    "build": "aiot build",
+    "release": "aiot release"
+  },
+  "devDependencies": {
+    "aiot-toolkit": "2.0.5"
+  }
+}

@@ -50,6 +50,10 @@ data class FeatureState(
     val navAutoOpen: Boolean = true,
     /** Distinct wrist vibration patterns for left/right/U-turn/arrival during navigation. */
     val navVibration: Boolean = true,
+    /** The LiftLog band app opens on the band by itself when a LiftLog workout starts. */
+    val liftLogAutoOpen: Boolean = true,
+    /** The LiftLog workout last opened on the band by itself, so a restart doesn't open it again. */
+    val liftLogOpenedId: String? = null,
     /** Null until the user saves a profile; we never send defaults over what another app set. */
     val profile: UserProfile? = null,
     /** The language code last sent to a band, so it's re-sent only when the phone's changes or another band connects. */
@@ -120,6 +124,8 @@ class FeatureSettings(private val context: Context) {
             p[NAV_ON] = new.navOn
             p[NAV_AUTO_OPEN] = new.navAutoOpen
             p[NAV_VIBRATION] = new.navVibration
+            p[LIFTLOG_AUTO_OPEN] = new.liftLogAutoOpen
+            if (new.liftLogOpenedId != null) p[LIFTLOG_OPENED_ID] = new.liftLogOpenedId else p.remove(LIFTLOG_OPENED_ID)
             if (new.profile != null) p[PROFILE] = encodeProfile(new.profile) else p.remove(PROFILE)
             if (new.bandLanguage != null) p[BAND_LANGUAGE] = new.bandLanguage else p.remove(BAND_LANGUAGE)
             if (new.bandLanguageFor != null) p[BAND_LANGUAGE_FOR] = new.bandLanguageFor else p.remove(BAND_LANGUAGE_FOR)
@@ -156,6 +162,8 @@ class FeatureSettings(private val context: Context) {
         navOn = p[NAV_ON] != false,
         navAutoOpen = p[NAV_AUTO_OPEN] != false,
         navVibration = p[NAV_VIBRATION] != false,
+        liftLogAutoOpen = p[LIFTLOG_AUTO_OPEN] != false,
+        liftLogOpenedId = p[LIFTLOG_OPENED_ID],
         profile = p[PROFILE]?.let(::decodeProfile),
         bandLanguage = p[BAND_LANGUAGE],
         bandLanguageFor = p[BAND_LANGUAGE_FOR],
@@ -219,6 +227,8 @@ class FeatureSettings(private val context: Context) {
         val NAV_ON = booleanPreferencesKey("nav_on")
         val NAV_AUTO_OPEN = booleanPreferencesKey("nav_auto_open")
         val NAV_VIBRATION = booleanPreferencesKey("nav_vibration")
+        val LIFTLOG_AUTO_OPEN = booleanPreferencesKey("liftlog_auto_open")
+        val LIFTLOG_OPENED_ID = stringPreferencesKey("liftlog_opened_id")
         val PROFILE = stringPreferencesKey("profile")
         val BAND_LANGUAGE = stringPreferencesKey("band_language")
         val BAND_LANGUAGE_FOR = stringPreferencesKey("band_language_for")

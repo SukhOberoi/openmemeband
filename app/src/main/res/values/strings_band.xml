@@ -304,6 +304,9 @@
     <string name="band_nav_app_name">Navigate</string>
     <string name="band_nav_app_desc">Google Maps turn-by-turn directions on your band</string>
     <string name="band_nav_app_update">Update available: %1$s</string>
+    <string name="band_liftlog_app_name">LiftLog</string>
+    <string name="band_liftlog_app_desc">Log your LiftLog sets from your wrist</string>
+    <string name="band_app_opening">Opening it on the band</string>
     <string name="band_install">Install</string>
     <string name="band_update">Update</string>
     <!-- Why the band refused a face or app install -->

@@ -51,6 +51,7 @@ sealed interface Route {
     data class Store(val path: String = "/") : Route
     data object Navigation : Route
     data object QrCodes : Route
+    data object LiftLog : Route
     data object DisplayLock : Route
     data object BandLayout : Route
     data object WeatherMusic : Route

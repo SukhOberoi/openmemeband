@@ -60,6 +60,7 @@ import club.touchtech.openmemeband.SharedToApp
 import club.touchtech.openmemeband.features.BundledApp
 import club.touchtech.openmemeband.features.CommunityStore
 import club.touchtech.openmemeband.features.FileJob
+import club.touchtech.openmemeband.features.LiftLogBridge
 import club.touchtech.openmemeband.features.MapsNavigation
 import club.touchtech.openmemeband.features.Picture
 import club.touchtech.openmemeband.features.QrCodes
@@ -102,6 +103,7 @@ fun FacesAppsScreen(vm: FacesAppsViewModel = viewModel(), setup: SetupViewModel 
     val fileName by vm.fileName.collectAsStateWithLifecycle()
     val bundledNav by vm.bundledNav.collectAsStateWithLifecycle()
     val bundledQr by vm.bundledQr.collectAsStateWithLifecycle()
+    val bundledLiftLog by vm.bundledLiftLog.collectAsStateWithLifecycle()
     val appsUnavailable by vm.bandAppsUnavailable.collectAsStateWithLifecycle()
     val previews by vm.facePreviews.collectAsStateWithLifecycle()
     val appIcons by vm.appIcons.collectAsStateWithLifecycle()
@@ -127,6 +129,7 @@ fun FacesAppsScreen(vm: FacesAppsViewModel = viewModel(), setup: SetupViewModel 
     fun shipped(ours: OurApp?) = when (ours) {
         OurApp.NAV -> bundledNav
         OurApp.QR -> bundledQr
+        OurApp.LIFTLOG -> bundledLiftLog
         null -> null
     }
 
@@ -656,6 +659,7 @@ private enum class OurApp(
 ) {
     NAV(MapsNavigation.NAV_APP, R.drawable.ic_navigation, R.string.band_nav_app_name, R.string.band_nav_app_desc, R.string.fa_app_settings, Route.Navigation),
     QR(QrCodes.APP, R.drawable.ic_qr_code, R.string.qrc_title, R.string.qrc_app_desc, R.string.fa_app_codes, Route.QrCodes),
+    LIFTLOG(LiftLogBridge.APP, R.drawable.ic_fitness_center, R.string.band_liftlog_app_name, R.string.band_liftlog_app_desc, R.string.fa_app_settings, Route.LiftLog),
 }
 
 private fun ourApp(packageName: String): OurApp? = OurApp.entries.firstOrNull { it.packageName == packageName }

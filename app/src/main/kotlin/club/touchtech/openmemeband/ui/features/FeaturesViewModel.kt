@@ -42,6 +42,7 @@ class FeaturesViewModel(application: Application) : AndroidViewModel(application
     val weatherError = hub.weather.lastError
     val bandApps = hub.files.apps
     val navigation = hub.navigation.status
+    val liftLog = hub.liftLog.status
     val quickReplies = hub.calls.quickReplies
     val bandSettings = hub.bandSettings.values
     val unsupportedSettings = hub.bandSettings.unsupported
@@ -62,6 +63,9 @@ class FeaturesViewModel(application: Application) : AndroidViewModel(application
     val toast: StateFlow<String?> = _toast.asStateFlow()
 
     fun update(change: (FeatureState) -> FeatureState) = hub.update(change)
+
+    /** LiftLog's permission was just granted: get its workout onto the band. */
+    fun liftLogPermissionChanged() = hub.liftLog.onPermissionChanged()
 
     /** Starred contacts with a number: what "favourite contacts" would send. */
     suspend fun starredCount(): Int = withContext(Dispatchers.IO) { hub.contacts.starredCount() }

@@ -59,6 +59,10 @@
     <uses-permission android:name="android.permission.health.WRITE_VO2_MAX" />
     <uses-permission android:name="android.permission.health.WRITE_HEART_RATE_VARIABILITY" />
 
+    <!-- LiftLog's current workout on the band: see and log it. Declared by LiftLog, asked for on its screen. -->
+    <uses-permission android:name="com.limajuice.liftlog.permission.CONTROL_WORKOUT" />
+    <uses-permission android:name="com.limajuice.liftlog.band.permission.CONTROL_WORKOUT" />
+
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
     <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
 
@@ -66,6 +70,9 @@
     <!-- The app picker for notification forwarding lists launchable apps. -->
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <!-- Whether LiftLog is installed, for its band app. -->
+        <package android:name="com.limajuice.liftlog" />
+        <package android:name="com.limajuice.liftlog.band" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

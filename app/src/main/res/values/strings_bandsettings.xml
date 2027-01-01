@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Navigation, Display & lock, Weather & music. -->
+<!-- Navigation, LiftLog, Display & lock, Weather & music. -->
 <resources>
     <!-- Navigation -->
     <string name="bandsettings_nav_title">Navigate</string>
@@ -63,6 +63,42 @@
     <string name="bandsettings_nav_remove">Remove from band</string>
     <string name="bandsettings_nav_remove_sub">You can install it again from here</string>
     <string name="bandsettings_nav_remove_q">Remove Navigate from the band? Directions stop showing there until you install it again.</string>
+
+    <!-- LiftLog -->
+    <string name="bandsettings_liftlog_title">LiftLog</string>
+    <string name="bandsettings_liftlog_ready">Ready</string>
+    <string name="bandsettings_liftlog_active">Workout open</string>
+    <string name="bandsettings_liftlog_missing">Not installed</string>
+    <string name="bandsettings_liftlog_no_app">LiftLog missing</string>
+    <string name="bandsettings_liftlog_no_access">Needs access</string>
+    <string name="bandsettings_liftlog_hero">Log your sets with the phone away</string>
+    <string name="bandsettings_liftlog_body_ready">The band app opens by itself when you start a workout in LiftLog.</string>
+    <string name="bandsettings_liftlog_body_manual">Start a workout in LiftLog, then open LiftLog on the band.</string>
+    <string name="bandsettings_liftlog_body_active">Your workout is on the band. Tap a set’s reps there to log it.</string>
+    <string name="bandsettings_liftlog_body_missing">The LiftLog band app isn’t on your band. Install it to log sets there.</string>
+    <string name="bandsettings_liftlog_body_missing_no_file">The LiftLog band app isn’t on your band. This build doesn’t include it; install the omb-liftlog .rpk from Faces &amp; apps.</string>
+    <string name="bandsettings_liftlog_body_no_app">Install LiftLog on this phone first. Your workouts stay in LiftLog; the band shows the current one.</string>
+    <string name="bandsettings_liftlog_body_no_access">Allow access to your LiftLog workout so the band can show it and log sets.</string>
+    <string name="bandsettings_liftlog_phone">On the phone</string>
+    <string name="bandsettings_liftlog_app">LiftLog app</string>
+    <string name="bandsettings_liftlog_app_installed">Installed</string>
+    <string name="bandsettings_liftlog_app_missing">Not installed</string>
+    <string name="bandsettings_liftlog_access">Workout access</string>
+    <string name="bandsettings_liftlog_access_on">Allowed: sees and logs your current workout</string>
+    <string name="bandsettings_liftlog_access_off">Not allowed yet</string>
+    <string name="bandsettings_liftlog_access_no_app">Comes with LiftLog</string>
+    <string name="bandsettings_liftlog_auto">Open LiftLog automatically</string>
+    <string name="bandsettings_liftlog_auto_sub">When a workout starts in LiftLog</string>
+    <string name="bandsettings_liftlog_open">Open on band</string>
+    <string name="bandsettings_liftlog_open_sub">Show your current workout now</string>
+    <string name="bandsettings_liftlog_open_button">Open</string>
+    <string name="bandsettings_liftlog_update_sub">This app comes with a newer LiftLog band app</string>
+    <string name="bandsettings_liftlog_remove_q">Remove LiftLog from the band? Your workouts stay in LiftLog on the phone.</string>
+    <string name="bandsettings_liftlog_note">Your workout goes between LiftLog and the band, nowhere else.</string>
+    <string name="bandsettings_liftlog_preview_exercise">Squat</string>
+    <string name="bandsettings_liftlog_preview_set">Set 2 of 3</string>
+    <string name="bandsettings_liftlog_preview_weight">100 kg</string>
+    <string name="bandsettings_liftlog_preview_weight_imperial">225 lb</string>
 
     <!-- Display & lock -->
     <string name="bandsettings_display_title">Display &amp; lock</string>

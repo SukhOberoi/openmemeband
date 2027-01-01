@@ -1,0 +1,1350 @@
+<template>
+  <!-- LiftLog's dark theme. One page: an exercise with its set tiles, the rep grid, the weight
+       editor, or a status screen. -->
+  <div class="page" style="height: {{ pageH }}px;">
+    <!-- The exercise: name, set tiles (two to a row, like LiftLog's), ‹ n/m › at the bottom. -->
+    <div if="{{ state === 'workout' && sheet === '' }}" class="full" style="height: {{ pageH }}px;" onswipe="onSwipe">
+      <div if="{{ restOn }}" class="top">
+        <text class="restLabel">REST</text>
+        <text class="restTime" style="color: {{ restColor }};">{{ restText }}</text>
+      </div>
+      <div else class="top">
+        <text class="{{ noteOn ? 'topNote' : 'topName' }}">{{ noteOn ? note : workoutName }}</text>
+      </div>
+      <div class="nameBox">
+        <text class="exName">{{ exName }}</text>
+      </div>
+
+      <scroll if="{{ exKind === 'w' }}" class="tiles" scroll-y="true" style="height: {{ 344 + dy }}px;">
+        <div for="{{ row in rows }}" class="tileRow" style="height: {{ tileH }}px;">
+          <div for="{{ tile in row }}" class="tile" style="margin-left: {{ tile.ml }}px; width: {{ tileW }}px; height: {{ tileH }}px;">
+            <div class="reps" style="width: {{ tileW }}px; height: {{ tile.rh }}px; background-color: {{ tile.bg }}; border-width: {{ tile.bw }}px; border-bottom-left-radius: {{ tile.rb }}px; border-bottom-right-radius: {{ tile.rb }}px;" ontouchstart="touchReps" onclick="tapReps(tile.s)" onlongpress="holdReps(tile.s)">
+              <div class="repsLine">
+                <text class="repsNum" style="color: {{ tile.fg }}; font-weight: {{ tile.fw }}; font-size: {{ repsFs }}px; height: {{ repsFs + 6 }}px;">{{ tile.reps }}</text>
+                <text class="repsTarget" style="color: {{ tile.fg }}; font-size: {{ targetFs }}px; height: {{ repsFs + 6 }}px;">{{ tile.target }}</text>
+              </div>
+              <div if="{{ tile.prev }}" class="prevLine" style="height: {{ prevFs + 4 }}px;">
+                <image class="hist" src="{{ tile.hist }}"></image>
+                <text class="prevText" style="color: {{ tile.fg }}; font-size: {{ prevFs }}px;">{{ tile.prev }}</text>
+              </div>
+            </div>
+            <div if="{{ tile.hasW }}" class="weight" style="width: {{ tileW }}px; height: {{ weightH }}px; background-color: {{ tile.wbg }};" ontouchstart="touchWeight" onclick="openWeight(tile.s)">
+              <text class="wVal" style="color: {{ tile.wfg }}; font-size: {{ tile.wfs }}px;">{{ tile.w }}</text>
+              <text if="{{ tile.u }}" class="wUnit" style="color: {{ tile.wfg }}; font-size: {{ unitFs }}px;">{{ tile.u }}</text>
+            </div>
+          </div>
+        </div>
+      </scroll>
+
+      <div if="{{ exKind === 'c' }}" class="cardio">
+        <text class="cardioLabel">CARDIO</text>
+        <div class="strip">
+          <div for="{{ seg in segs }}" class="seg" style="background-color: {{ seg.bg }}; margin-left: {{ seg.ml }}px; border-top-left-radius: {{ seg.l }}px; border-bottom-left-radius: {{ seg.l }}px; border-top-right-radius: {{ seg.r }}px; border-bottom-right-radius: {{ seg.r }}px;"></div>
+        </div>
+        <text class="cardioCount">{{ cardioText }}</text>
+        <text class="cardioHint">Log cardio in LiftLog on your phone</text>
+      </div>
+
+      <div if="{{ exKind === '' }}" class="getting">
+        <text class="gettingText">Getting it from your phone…</text>
+      </div>
+
+      <div if="{{ count > 1 }}" class="navRow" style="top: {{ 446 + dy }}px;">
+        <div class="navBtn" style="opacity: {{ view > 0 ? 1 : 0.35 }};" onclick="prevEx">
+          <text class="navGlyph">‹</text>
+        </div>
+        <text class="navLabel">{{ navLabel }}</text>
+        <div class="navBtn" style="opacity: {{ view < count - 1 ? 1 : 0.35 }};" onclick="nextEx">
+          <text class="navGlyph">›</text>
+        </div>
+      </div>
+    </div>
+
+    <!-- Long-press on the reps: LiftLog's rep grid, four to a row, the target outlined. -->
+    <div if="{{ state === 'workout' && sheet === 'reps' }}" class="full" style="height: {{ pageH }}px;">
+      <text class="sheetTitle">Reps</text>
+      <text class="sheetSub">{{ sheetSub }}</text>
+      <div class="grid">
+        <div for="{{ row in grid }}" class="gridRow">
+          <div for="{{ cell in row }}" class="cell" style="margin-left: {{ cell.ml }}px; background-color: {{ cell.bg }}; border-width: {{ cell.bw }}px; border-top-left-radius: {{ cell.tl }}px; border-top-right-radius: {{ cell.tr }}px; border-bottom-left-radius: {{ cell.bl }}px; border-bottom-right-radius: {{ cell.br }}px;" onclick="pickReps(cell.n)">
+            <text class="cellText" style="color: {{ cell.fg }}; font-weight: {{ cell.fw }};">{{ cell.n }}</text>
+          </div>
+        </div>
+      </div>
+      <div class="actions" style="top: {{ actionsTop }}px;">
+        <div class="btnClear" onclick="clearReps">
+          <text class="btnClearText">Clear</text>
+        </div>
+        <div class="btnCancel" style="margin-left: 8px;" onclick="cancelSheet">
+          <text class="btnCancelText">Cancel</text>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tap on the weight: − / + by the exercise's step, and which sets it applies to. -->
+    <div if="{{ state === 'workout' && sheet === 'weight' }}" class="full" style="height: {{ pageH }}px;">
+      <text class="sheetTitle">Weight</text>
+      <text class="sheetSub">{{ sheetSub }}</text>
+      <text class="{{ wBig.length > 5 ? 'bigValueLong' : 'bigValue' }}">{{ wBig }}</text>
+      <text class="bigUnit">{{ wBigUnit }}</text>
+      <div class="steps">
+        <div class="stepBtn" onclick="stepWeight(-1)">
+          <div class="minusBar"></div>
+          <text class="stepText">{{ incText }}</text>
+        </div>
+        <div class="stepBtn" style="margin-left: 8px;" onclick="stepWeight(1)">
+          <div class="plusIcon">
+            <div class="plusH"></div>
+            <div class="plusV"></div>
+          </div>
+          <text class="stepText">{{ incText }}</text>
+        </div>
+      </div>
+      <div class="scopes">
+        <div for="{{ sc in scopes }}" class="scope" style="background-color: {{ sc.bg }}; border-top-left-radius: {{ sc.rt }}px; border-top-right-radius: {{ sc.rt }}px; border-bottom-left-radius: {{ sc.rb }}px; border-bottom-right-radius: {{ sc.rb }}px;" onclick="pickScope(sc.k)">
+          <div class="scopeMark" style="background-color: {{ sc.mark }};"></div>
+          <text class="scopeText" style="color: {{ sc.fg }}; font-weight: {{ sc.fw }};">{{ sc.label }}</text>
+        </div>
+      </div>
+      <div class="actions" style="top: {{ 388 + dy }}px;">
+        <div class="btnCancel" onclick="cancelSheet">
+          <text class="btnCancelText">Cancel</text>
+        </div>
+        <div class="btnSave" style="margin-left: 8px;" onclick="saveWeight">
+          <text class="btnSaveText">Save</text>
+        </div>
+      </div>
+    </div>
+
+    <!-- Waiting, no workout, finished, disconnected. -->
+    <div if="{{ state !== 'workout' }}" class="column" style="height: {{ pageH }}px;">
+      <div class="badge" style="background-color: {{ badgeBg }}; border-color: {{ badgeRing }};">
+        <div class="bell">
+          <div class="plateOuter" style="background-color: {{ bellColor }};"></div>
+          <div class="plateInner" style="background-color: {{ bellColor }};"></div>
+          <div class="bar" style="background-color: {{ bellColor }};"></div>
+          <div class="plateInner" style="background-color: {{ bellColor }};"></div>
+          <div class="plateOuter" style="background-color: {{ bellColor }};"></div>
+        </div>
+      </div>
+      <text class="statusTitle">{{ statusTitle }}</text>
+      <text class="statusDetail">{{ statusDetail }}</text>
+    </div>
+    <text if="{{ state !== 'workout' }}" class="appLabel" style="top: {{ 440 + dy }}px;">{{ footer }}</text>
+  </div>
+</template>
+
+<style>
+.page {
+  width: 212px;
+  height: 520px;
+  background-color: #000000;
+}
+.full {
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  width: 212px;
+  height: 520px;
+}
+.top {
+  position: absolute;
+  left: 36px;
+  top: 10px;
+  width: 140px;
+  height: 28px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.restLabel {
+  font-size: 12px;
+  font-weight: bold;
+  color: #8d9387;
+  margin-right: 6px;
+}
+.restTime {
+  font-size: 20px;
+  font-weight: bold;
+  color: #c3c8bc;
+}
+.topName {
+  width: 132px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #8d9387;
+  text-align: center;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+.topNote {
+  width: 140px;
+  font-size: 13px;
+  color: #f8bd1c;
+  text-align: center;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+.nameBox {
+  position: absolute;
+  left: 20px;
+  top: 38px;
+  width: 172px;
+  height: 50px;
+  justify-content: center;
+  align-items: center;
+}
+.exName {
+  width: 172px;
+  font-size: 18px;
+  font-weight: bold;
+  color: #e2e3dc;
+  text-align: center;
+  lines: 2;
+  text-overflow: ellipsis;
+}
+.tiles {
+  position: absolute;
+  left: 14px;
+  top: 92px;
+  width: 184px;
+  height: 344px;
+  flex-direction: column;
+}
+.tileRow {
+  width: 184px;
+  height: 96px;
+  margin-bottom: 8px;
+  flex-direction: row;
+  flex-shrink: 0;
+}
+.tile {
+  width: 88px;
+  height: 96px;
+  flex-direction: column;
+}
+.reps {
+  width: 88px;
+  height: 60px;
+  border-radius: 10px;
+  border-color: #8bd978;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.repsLine {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: center;
+}
+.repsNum {
+  font-size: 24px;
+  height: 30px;
+}
+.repsTarget {
+  font-size: 15px;
+  height: 30px;
+  margin-top: 1px;
+}
+.prevLine {
+  height: 16px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+.hist {
+  width: 14px;
+  height: 14px;
+  margin-right: 3px;
+}
+.prevText {
+  font-size: 13px;
+}
+.weight {
+  width: 88px;
+  height: 34px;
+  margin-top: 2px;
+  border-top-left-radius: 2px;
+  border-top-right-radius: 2px;
+  border-bottom-left-radius: 10px;
+  border-bottom-right-radius: 10px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.wVal {
+  font-size: 15px;
+  lines: 1;
+}
+.wUnit {
+  font-size: 11px;
+  margin-left: 3px;
+  margin-top: 3px;
+}
+.cardio {
+  position: absolute;
+  left: 14px;
+  top: 100px;
+  width: 184px;
+  flex-direction: column;
+  align-items: center;
+}
+.cardioLabel {
+  font-size: 13px;
+  font-weight: bold;
+  color: #8d9387;
+}
+.strip {
+  margin-top: 14px;
+  flex-direction: row;
+  justify-content: center;
+}
+.seg {
+  width: 26px;
+  height: 26px;
+}
+.cardioCount {
+  width: 184px;
+  margin-top: 14px;
+  font-size: 18px;
+  font-weight: bold;
+  color: #e2e3dc;
+  text-align: center;
+}
+.cardioHint {
+  width: 170px;
+  margin-top: 8px;
+  font-size: 15px;
+  color: #8d9387;
+  text-align: center;
+}
+.getting {
+  position: absolute;
+  left: 14px;
+  top: 100px;
+  width: 184px;
+  height: 120px;
+  border-radius: 16px;
+  background-color: #1e201c;
+  justify-content: center;
+  align-items: center;
+}
+.gettingText {
+  width: 150px;
+  font-size: 16px;
+  color: #8d9387;
+  text-align: center;
+}
+.navRow {
+  position: absolute;
+  left: 34px;
+  width: 144px;
+  height: 44px;
+  flex-direction: row;
+  align-items: center;
+}
+.navBtn {
+  width: 52px;
+  height: 44px;
+  border-radius: 22px;
+  background-color: #1e201c;
+  justify-content: center;
+  align-items: center;
+}
+.navGlyph {
+  font-size: 30px;
+  height: 40px;
+  color: #e2e3dc;
+  text-align: center;
+}
+.navLabel {
+  width: 40px;
+  font-size: 15px;
+  font-weight: bold;
+  color: #c3c8bc;
+  text-align: center;
+}
+.sheetTitle {
+  position: absolute;
+  left: 36px;
+  top: 30px;
+  width: 140px;
+  font-size: 20px;
+  font-weight: bold;
+  color: #e2e3dc;
+  text-align: center;
+}
+.sheetSub {
+  position: absolute;
+  left: 24px;
+  top: 58px;
+  width: 164px;
+  font-size: 14px;
+  color: #8d9387;
+  text-align: center;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+.grid {
+  position: absolute;
+  left: 15px;
+  top: 90px;
+  width: 182px;
+  flex-direction: column;
+}
+.gridRow {
+  height: 44px;
+  margin-bottom: 2px;
+  flex-direction: row;
+}
+.cell {
+  width: 44px;
+  height: 44px;
+  border-color: #8bd978;
+  justify-content: center;
+  align-items: center;
+}
+.cellText {
+  font-size: 18px;
+}
+.actions {
+  position: absolute;
+  left: 22px;
+  width: 168px;
+  height: 44px;
+  flex-direction: row;
+}
+.btnClear {
+  width: 80px;
+  height: 44px;
+  border-radius: 22px;
+  background-color: #93000a;
+  justify-content: center;
+  align-items: center;
+}
+.btnClearText {
+  font-size: 17px;
+  font-weight: bold;
+  color: #ffdad6;
+}
+.btnCancel {
+  width: 80px;
+  height: 44px;
+  border-radius: 22px;
+  background-color: #282b27;
+  justify-content: center;
+  align-items: center;
+}
+.btnCancelText {
+  font-size: 17px;
+  color: #e2e3dc;
+}
+.btnSave {
+  width: 80px;
+  height: 44px;
+  border-radius: 22px;
+  background-color: #8bd978;
+  justify-content: center;
+  align-items: center;
+}
+.btnSaveText {
+  font-size: 17px;
+  font-weight: bold;
+  color: #003a00;
+}
+.bigValue {
+  position: absolute;
+  left: 0px;
+  top: 82px;
+  width: 212px;
+  height: 64px;
+  font-size: 50px;
+  font-weight: bold;
+  color: #e2e3dc;
+  text-align: center;
+}
+.bigValueLong {
+  position: absolute;
+  left: 0px;
+  top: 90px;
+  width: 212px;
+  height: 56px;
+  font-size: 38px;
+  font-weight: bold;
+  color: #e2e3dc;
+  text-align: center;
+}
+.bigUnit {
+  position: absolute;
+  left: 20px;
+  top: 146px;
+  width: 172px;
+  font-size: 15px;
+  color: #8d9387;
+  text-align: center;
+  lines: 1;
+}
+.steps {
+  position: absolute;
+  left: 14px;
+  top: 176px;
+  width: 184px;
+  height: 56px;
+  flex-direction: row;
+}
+.stepBtn {
+  width: 88px;
+  height: 56px;
+  border-radius: 16px;
+  background-color: #3c4b37;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.minusBar {
+  width: 16px;
+  height: 3px;
+  border-radius: 1px;
+  background-color: #d7e8cd;
+}
+.plusIcon {
+  width: 16px;
+  height: 16px;
+}
+.plusH {
+  position: absolute;
+  left: 0px;
+  top: 6px;
+  width: 16px;
+  height: 3px;
+  border-radius: 1px;
+  background-color: #d7e8cd;
+}
+.plusV {
+  position: absolute;
+  left: 6px;
+  top: 0px;
+  width: 3px;
+  height: 16px;
+  border-radius: 1px;
+  background-color: #d7e8cd;
+}
+.stepText {
+  margin-left: 6px;
+  font-size: 17px;
+  font-weight: bold;
+  color: #d7e8cd;
+}
+.scopes {
+  position: absolute;
+  left: 14px;
+  top: 244px;
+  width: 184px;
+  flex-direction: column;
+}
+.scope {
+  width: 184px;
+  height: 40px;
+  margin-bottom: 2px;
+  flex-direction: row;
+  align-items: center;
+  padding: 0px 12px 0px 12px;
+}
+.scopeMark {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  margin-right: 10px;
+}
+.scopeText {
+  font-size: 16px;
+}
+.column {
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  width: 212px;
+  height: 520px;
+  flex-direction: column;
+  align-items: center;
+  padding: 100px 14px 0px 14px;
+}
+.badge {
+  width: 140px;
+  height: 140px;
+  border-radius: 70px;
+  border-width: 3px;
+  justify-content: center;
+  align-items: center;
+}
+.bell {
+  flex-direction: row;
+  align-items: center;
+}
+.plateOuter {
+  width: 10px;
+  height: 32px;
+  border-radius: 3px;
+}
+.plateInner {
+  width: 12px;
+  height: 50px;
+  border-radius: 3px;
+}
+.bar {
+  width: 34px;
+  height: 8px;
+}
+.statusTitle {
+  width: 184px;
+  margin-top: 22px;
+  font-size: 22px;
+  font-weight: bold;
+  color: #e2e3dc;
+  text-align: center;
+}
+.statusDetail {
+  width: 184px;
+  margin-top: 8px;
+  font-size: 16px;
+  color: #8d9387;
+  text-align: center;
+}
+.appLabel {
+  position: absolute;
+  left: 0px;
+  width: 212px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #8d9387;
+  text-align: center;
+}
+</style>
+
+<script>
+import { createLink } from '../../../../shared/link.js'
+import { DESIGN_H, readPageHeight } from '../../../../shared/screen.js'
+import {
+  emptyModel, applyHeader, applyExercise, missing, tapSet, setReps, setWeight,
+  weightScopes, weightBig, tileRows, tileLayout, TILE_GAP, repGrid, restPhase, decAdd, normDec, snapshot, followNow
+} from '../../common/workout.js'
+
+// Each module on its own: a missing one must not take the page down.
+let interconnect = null
+let brightness = null
+let vibrator = null
+let storage = null
+let device = null
+try { interconnect = require('@system.interconnect') } catch (e) {}
+try { brightness = require('@system.brightness') } catch (e) {}
+try { vibrator = require('@system.vibrator') } catch (e) {}
+try { storage = require('@system.storage') } catch (e) {}
+try { device = require('@system.device') } catch (e) {}
+
+// LiftLog's default dark scheme (seed #005500, @pchmn/expo-material3-theme), on a true-black page.
+const PRIMARY = '#8bd978'
+const ON_PRIMARY = '#003a00'
+const SEC_CONT = '#3c4b37'
+const ON_SEC_CONT = '#d7e8cd'
+const TILE = '#282b27' // tileBackground (surfaceContainerHigh)
+const TILE_HIGH = '#333531' // tileBackgroundHigh (surfaceContainerHighest)
+const ON_VAR = '#c3c8bc' // onSurfaceVariant
+const ON_VAR_DIM = '#a4a99e' // onSurfaceVariant at 80 % (CC) on a tile
+const CARD = '#1e201c' // surfaceContainer
+const OFF = '#5c5c5c'
+const GREEN = '#56e244' // LiftLog's green and orange, harmonised with primary
+const ORANGE = '#f8bd1c'
+
+const SCOPE_LABELS = { thisSet: 'This set', uncompletedSets: 'Remaining sets', allSets: 'All sets' }
+const NEED_FIRST_MS = 1500 // after a header, wait for the 'x' messages that follow it
+const NEED_EVERY_MS = 3000
+const NEED_TRIES = 3
+const SAVE_AFTER_MS = 1500
+const NOTE_MS = 2500
+const CLOSE_AFTER_END_MS = 10000
+// A sheet ignores taps this soon after it opened: the finger that opened it may still be lifting.
+const SHEET_GUARD_MS = 400
+const CONFIRM_MS = 3000
+const K_STATE = 'ws'
+
+let link = null
+let model = emptyModel()
+// The phone has sent the workout since the link (re)opened: until then what shows may be stale
+// (saved on the band, or from before the link dropped), so edits wait.
+let live = false
+let phoneSeen = false
+let lastNextE = -1
+// The open sheet's snapshot {e, s, n, from} (workout.js snapshot); the weight editor adds value,
+// apply, scopes, res, u, inc.
+let editing = null
+let sheetOpenedAt = 0
+let held = false
+// Following LiftLog's next set: the exercise to move to once the user stops editing (-1: none),
+// and when a set or sheet was last touched.
+let pendingNextE = -1
+let lastTouch = 0
+let followTimer = null
+let needTries = 0
+let needTimer = null
+// exercise index -> timer: a command for it went out and its 'x' hasn't come back yet.
+let confirmTimers = {}
+let saveTimer = null
+let noteTimer = null
+let restTimer = null
+let closeTimer = null
+let vibTimer = null
+let restKey = null
+let firedMin = false
+let firedMax = false
+let screenKept = false
+let dy = 0
+
+// ---- storage, all optional ----
+
+function sget(key, cb) {
+  if (!storage) { cb(null); return }
+  let done = false
+  const fin = (v) => {
+    if (done) return
+    done = true
+    if (v && typeof v === 'object' && typeof v.value === 'string') v = v.value
+    cb(typeof v === 'string' && v !== '' ? v : null)
+  }
+  try { storage.get({ key, success: fin, fail: () => fin(null) }) } catch (e) { fin(null) }
+}
+
+function sset(key, value) {
+  if (!storage) return
+  try { storage.set({ key, value, success: () => {}, fail: () => {} }) } catch (e) {}
+}
+
+function sdel(key) {
+  if (!storage) return
+  try { storage.delete({ key, success: () => {}, fail: () => {} }) } catch (e) {}
+}
+
+// A saved workout, back into a model; null if it doesn't look like one.
+function loadModel(text) {
+  let o = null
+  try { o = JSON.parse(text) } catch (e) { return null }
+  if (!o || typeof o !== 'object' || typeof o.id !== 'string' || !Array.isArray(o.ex)) return null
+  const m = emptyModel()
+  applyHeader(m, o)
+  o.ex.forEach((x, i) => { if (x && typeof x === 'object') applyExercise(m, Object.assign({}, x, { i })) })
+  return m.ex.some((x) => x) ? m : null
+}
+
+function vibrate(mode) {
+  if (!vibrator) return
+  try { vibrator.vibrate({ mode }) } catch (e) {}
+}
+
+export default {
+  private: {
+    state: 'waiting',
+    sheet: '',
+    pageH: DESIGN_H,
+    dy: 0,
+    tileW: 88,
+    tileH: 96,
+    weightH: 34,
+    repsFs: 24,
+    targetFs: 15,
+    prevFs: 13,
+    unitFs: 11,
+    // the exercise
+    workoutName: '',
+    note: '',
+    noteOn: false,
+    restOn: false,
+    restText: '',
+    restColor: ON_VAR,
+    exName: '',
+    exKind: '',
+    rows: [],
+    segs: [],
+    cardioText: '',
+    view: 0,
+    count: 0,
+    navLabel: '',
+    // the sheets
+    sheetSub: '',
+    grid: [],
+    actionsTop: 388,
+    wBig: '',
+    wBigUnit: '',
+    incText: '',
+    scopes: [],
+    // status screens
+    statusTitle: 'Waiting for the phone…',
+    statusDetail: 'Keep OpenMemeBand open on your phone',
+    footer: 'LIFTLOG',
+    badgeBg: '#000000',
+    badgeRing: TILE,
+    bellColor: ON_VAR_DIM
+  },
+
+  onInit() {
+    readPageHeight(device, (h) => {
+      dy = h - DESIGN_H
+      this.dy = dy
+      this.pageH = h
+    })
+    this.showStatus('waiting')
+    // What was showing last time, until the phone says what's on now.
+    sget(K_STATE, (text) => {
+      if (phoneSeen || !text) return
+      const m = loadModel(text)
+      if (!m) return
+      model = m
+      this.view = model.next ? model.next.e : 0
+      lastNextE = model.next ? model.next.e : -1
+      this.state = 'workout'
+      this.render()
+    })
+    this.openLink()
+  },
+
+  onShow() {
+    if (this.state === 'workout') this.keepOn(true)
+  },
+
+  onDestroy() {
+    this.keepOn(false)
+    ;[needTimer, saveTimer, noteTimer, closeTimer, vibTimer, followTimer].forEach((t) => { if (t) clearTimeout(t) })
+    if (restTimer) clearInterval(restTimer)
+    Object.keys(confirmTimers).forEach((e) => clearTimeout(confirmTimers[e]))
+    if (link) link.stop()
+  },
+
+  onBackPress() {
+    if (this.sheet) { this.closeSheet(); return true }
+    return false
+  },
+
+  keepOn(on) {
+    if (!brightness || screenKept === on) return
+    screenKept = on
+    try { brightness.setKeepScreenOn({ keepScreenOn: on }) } catch (e) {}
+  },
+
+  // ---- the link ----
+
+  openLink() {
+    // The hello makes the phone send the whole workout (bandapp/shared/link.js).
+    link = createLink(interconnect, {
+      hello: { v: 1 },
+      onOpen: () => {
+        live = false
+        if (this.state === 'off') {
+          if (model.id) { this.state = 'workout'; this.render() } else this.showStatus('waiting')
+        }
+      },
+      onClose: () => {
+        live = false
+        this.sheet = ''
+        editing = null
+        if (this.state === 'workout') this.showStatus('off')
+        else if (this.state === 'none') this.showStatus('waiting')
+      },
+      onMessage: (msg) => this.onMessage(msg)
+    })
+  },
+
+  send(cmd) {
+    if (cmd && link) link.send(cmd)
+  },
+
+  // A command for exercise e. The band already shows its result; LiftLog's answer comes as an
+  // 'x' for e. The phone only sends an 'x' whose content changed, so a refused command (its
+  // state the same as before) brings none: after CONFIRM_MS without one, ask for e with 'need'
+  // to get LiftLog's version back.
+  sendCommand(cmd) {
+    if (!cmd) return
+    this.send(cmd)
+    const e = cmd.e
+    if (confirmTimers[e]) clearTimeout(confirmTimers[e])
+    confirmTimers[e] = setTimeout(() => {
+      delete confirmTimers[e]
+      if (this.state === 'workout' && live) this.send({ t: 'need', i: [e] })
+    }, CONFIRM_MS)
+  },
+
+  onMessage(msg) {
+    if (msg.t === 'w') this.onHeader(msg)
+    else if (msg.t === 'x') this.onExercise(msg)
+    else if (msg.t === 'none') this.onNone(msg)
+    else if (msg.t === 'end') this.onEnd()
+  },
+
+  onHeader(msg) {
+    phoneSeen = true
+    live = true
+    if (closeTimer) { clearTimeout(closeTimer); closeTimer = null }
+    const oldId = model.id
+    const lack = applyHeader(model, msg)
+    // A new workout starts at LiftLog's next set; after that, follow it when it moves on to
+    // another exercise, but only once the user has stopped editing (tryFollow).
+    const nextE = model.next ? model.next.e : -1
+    if (model.id !== oldId) {
+      this.view = nextE >= 0 ? nextE : 0
+      this.sheet = ''
+      editing = null
+      pendingNextE = -1
+    } else if (nextE >= 0 && nextE !== lastNextE) {
+      pendingNextE = nextE
+    }
+    lastNextE = nextE
+    if (this.view >= model.c) this.view = Math.max(0, model.c - 1)
+    this.tryFollow()
+    if (this.state !== 'workout') this.state = 'workout'
+    this.keepOn(true)
+    if (lack.length) { needTries = 0; this.askMissing(NEED_FIRST_MS) }
+    this.render()
+    this.saveSoon()
+  },
+
+  // Moves the view to pendingNextE if the user isn't editing; otherwise asks again later.
+  tryFollow() {
+    if (followTimer) { clearTimeout(followTimer); followTimer = null }
+    const d = followNow({
+      pending: pendingNextE < model.c ? pendingNextE : -1,
+      view: this.view,
+      sheet: !!this.sheet,
+      unconfirmed: Object.keys(confirmTimers).length > 0,
+      lastTouch,
+      now: Date.now()
+    })
+    if (d.follow) {
+      this.view = pendingNextE
+      pendingNextE = -1
+      this.render()
+    } else if (d.wait) {
+      followTimer = setTimeout(() => { followTimer = null; this.tryFollow() }, d.wait)
+    } else {
+      pendingNextE = -1
+    }
+  },
+
+  onExercise(msg) {
+    phoneSeen = true
+    if (!applyExercise(model, msg)) return
+    if (confirmTimers[msg.i]) { clearTimeout(confirmTimers[msg.i]); delete confirmTimers[msg.i] }
+    if (this.state === 'workout') this.render()
+    this.saveSoon()
+  },
+
+  onNone(msg) {
+    phoneSeen = true
+    live = true
+    this.clearWorkout()
+    this.showStatus('none', msg.why)
+  },
+
+  onEnd() {
+    phoneSeen = true
+    const name = model.name
+    this.clearWorkout()
+    this.showStatus('end', name)
+    if (closeTimer) clearTimeout(closeTimer)
+    // Back to the watch face, unless another workout starts meanwhile.
+    closeTimer = setTimeout(() => {
+      closeTimer = null
+      try { this.$app.exit() } catch (e) {}
+    }, CLOSE_AFTER_END_MS)
+  },
+
+  clearWorkout() {
+    model = emptyModel()
+    lastNextE = -1
+    pendingNextE = -1
+    this.sheet = ''
+    editing = null
+    restKey = null
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
+    sdel(K_STATE)
+    this.keepOn(false)
+    this.syncRestTimer()
+  },
+
+  // Exercises the header counts but no 'x' brought: ask again a few times.
+  askMissing(after) {
+    if (needTimer) return
+    needTimer = setTimeout(() => {
+      needTimer = null
+      const lack = missing(model)
+      if (!lack.length || needTries >= NEED_TRIES || this.state !== 'workout') return
+      needTries++
+      this.send({ t: 'need', i: lack })
+      this.askMissing(NEED_EVERY_MS)
+    }, after)
+  },
+
+  saveSoon() {
+    if (saveTimer) clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => {
+      saveTimer = null
+      if (model.id) sset(K_STATE, JSON.stringify(model))
+    }, SAVE_AFTER_MS)
+  },
+
+  // ---- status screens ----
+
+  showStatus(kind, detail) {
+    this.state = kind
+    this.sheet = ''
+    this.badgeBg = '#000000'
+    this.badgeRing = TILE
+    this.bellColor = ON_VAR_DIM
+    this.footer = 'LIFTLOG'
+    if (kind === 'waiting') {
+      this.statusTitle = 'Waiting for the phone…'
+      this.statusDetail = 'Keep OpenMemeBand open on your phone'
+    } else if (kind === 'off') {
+      this.bellColor = OFF
+      this.badgeRing = CARD
+      this.statusTitle = 'Phone disconnected'
+      this.statusDetail = 'Reconnecting…'
+      this.footer = model.name ? model.name : 'LIFTLOG'
+    } else if (kind === 'end') {
+      this.badgeBg = PRIMARY
+      this.badgeRing = PRIMARY
+      this.bellColor = ON_PRIMARY
+      this.statusTitle = 'Workout finished'
+      this.statusDetail = detail || 'Nice work'
+      this.footer = 'Closing shortly'
+    } else {
+      this.badgeBg = CARD
+      this.badgeRing = CARD
+      this.bellColor = PRIMARY
+      if (detail === 'perm') {
+        this.statusTitle = 'Allow LiftLog access'
+        this.statusDetail = 'In OpenMemeBand on your phone, open LiftLog and allow it'
+      } else if (detail === 'app') {
+        this.statusTitle = 'LiftLog isn\'t installed'
+        this.statusDetail = 'Install LiftLog on your phone to log sets here'
+      } else {
+        this.statusTitle = 'No workout open'
+        this.statusDetail = 'Start a workout in LiftLog on your phone'
+      }
+    }
+  },
+
+  // ---- the exercise ----
+
+  render() {
+    this.workoutName = model.name
+    this.count = model.c
+    if (this.view >= model.c) this.view = Math.max(0, model.c - 1)
+    this.navLabel = (this.view + 1) + '/' + model.c
+    const ex = model.ex[this.view]
+    if (!ex) {
+      this.exName = ''
+      this.exKind = ''
+      this.rows = []
+    } else if (ex.k === 'c') {
+      this.exName = ex.n
+      this.exKind = 'c'
+      this.segs = this.segsFor(ex)
+      this.cardioText = ex.cd + ' of ' + ex.ct + ' sets done'
+    } else {
+      this.exName = ex.n
+      this.exKind = 'w'
+      this.rows = this.tilesFor(ex)
+    }
+    this.syncRestTimer()
+  },
+
+  // LiftLog's PotentialSetDisplay colours. The set to do next has a static primary outline
+  // where LiftLog pulses one.
+  tilesFor(ex) {
+    const lay = tileLayout(ex.sets.length, 344 + this.dy)
+    this.tileW = lay.w
+    this.tileH = lay.h
+    this.weightH = lay.wh
+    this.repsFs = lay.repsFs
+    this.targetFs = lay.targetFs
+    this.prevFs = lay.prevFs
+    this.unitFs = lay.unitFs
+    return tileRows(ex, this.view, model.next, lay.cols).map((row) => row.map((t, k) => {
+      const done = t.state === 'done'
+      const next = t.state === 'next'
+      return {
+        s: t.s,
+        ml: k === 0 ? 0 : TILE_GAP,
+        reps: t.reps,
+        target: t.target,
+        prev: t.prev,
+        hist: done ? '/common/hist/done.png' : next ? '/common/hist/next.png' : '/common/hist/idle.png',
+        w: t.w,
+        u: t.u,
+        hasW: t.hasW,
+        rh: t.hasW ? lay.rh : lay.h,
+        rb: t.hasW ? 2 : 10,
+        bg: done ? PRIMARY : next ? SEC_CONT : TILE,
+        fg: done ? ON_PRIMARY : next ? ON_SEC_CONT : ON_VAR_DIM,
+        fw: done ? 'bold' : 'normal',
+        bw: next ? 2 : 0,
+        wbg: done || next ? SEC_CONT : TILE_HIGH,
+        wfg: done || next ? ON_SEC_CONT : ON_VAR,
+        // "BW -12.5 kg" and the like get a smaller size to fit a narrow tile.
+        wfs: lay.cols === 2 && (t.w + t.u).length > 8 ? 13 : lay.weightFs
+      }
+    }))
+  },
+
+  // Cardio: one segment per set, done ones filled, like LiftLog's reps strip. At most 6 fit.
+  segsFor(ex) {
+    const n = Math.min(ex.ct, 6)
+    const out = []
+    for (let k = 0; k < n; k++) {
+      out.push({
+        bg: k < ex.cd ? PRIMARY : TILE,
+        ml: k === 0 ? 0 : 2,
+        l: k === 0 ? 10 : 2,
+        r: k === n - 1 ? 10 : 2
+      })
+    }
+    return out
+  },
+
+  // Moving by hand drops a pending follow: the user chose where to be.
+  prevEx() {
+    pendingNextE = -1
+    if (this.view > 0) { this.view--; this.render() }
+  },
+
+  nextEx() {
+    pendingNextE = -1
+    if (this.view < model.c - 1) { this.view++; this.render() }
+  },
+
+  onSwipe(e) {
+    const d = e && e.direction
+    if (d === 'left') this.nextEx()
+    else if (d === 'right') this.prevEx()
+  },
+
+  // Edits need the phone: say so instead of changing what may be stale.
+  canEdit() {
+    if (live) return true
+    this.flashNote('Waiting for the phone…')
+    return false
+  },
+
+  flashNote(text) {
+    this.note = text
+    this.noteOn = true
+    if (noteTimer) clearTimeout(noteTimer)
+    noteTimer = setTimeout(() => { noteTimer = null; this.noteOn = false }, NOTE_MS)
+    this.restOn = false
+  },
+
+  touchReps() {
+    held = false
+    lastTouch = Date.now()
+  },
+
+  touchWeight() {
+    lastTouch = Date.now()
+  },
+
+  // Tap: LiftLog's cycle (empty -> target, then one less, 0 -> empty), shown at once.
+  tapReps(s) {
+    lastTouch = Date.now()
+    if (held) { held = false; return }
+    if (!this.canEdit()) return
+    const cmd = tapSet(model, this.view, s)
+    if (!cmd) return
+    this.sendCommand(cmd)
+    this.render()
+    this.saveSoon()
+  },
+
+  // Long-press: the rep grid.
+  holdReps(s) {
+    held = true
+    lastTouch = Date.now()
+    if (!this.canEdit()) return
+    const snap = snapshot(model, this.view, s, 'r')
+    if (!snap) return
+    const ex = model.ex[this.view]
+    const set = ex.sets[s]
+    editing = snap
+    this.sheetSub = 'Set ' + (s + 1) + ' · ' + ex.n
+    this.grid = repGrid(set.tm, set.r).map((row) => row.map((c, k) => ({
+      n: c.n,
+      ml: k === 0 ? 0 : 2,
+      bg: c.done ? PRIMARY : TILE,
+      fg: c.done ? ON_PRIMARY : c.target ? PRIMARY : ON_VAR,
+      fw: c.done ? 'bold' : 'normal',
+      bw: c.target ? 2 : 0,
+      tl: c.pos === 'tl' ? 10 : 2,
+      tr: c.pos === 'tr' ? 10 : 2,
+      bl: c.pos === 'bl' ? 10 : 2,
+      br: c.pos === 'br' ? 10 : 2
+    })))
+    this.actionsTop = this.gridBottom()
+    sheetOpenedAt = Date.now()
+    this.sheet = 'reps'
+  },
+
+  // The Clear / Cancel buttons: 16 px under the grid's last row (6 rows at most).
+  gridBottom() {
+    return 90 + this.grid.length * 46 - 2 + 16
+  },
+
+  // A tap on a sheet: false while the finger that opened it may still be lifting (the click
+  // that ends a long-press, or a second tap of the one that opened the weight editor).
+  sheetTap() {
+    const now = Date.now()
+    if (now - sheetOpenedAt < SHEET_GUARD_MS) return false
+    lastTouch = now
+    return true
+  },
+
+  pickReps(n) {
+    if (this.sheetTap()) this.applyReps(n)
+  },
+
+  clearReps() {
+    if (this.sheetTap()) this.applyReps(null)
+  },
+
+  cancelSheet() {
+    if (this.sheetTap()) this.closeSheet()
+  },
+
+  // The exercise the sheet was opened on is no longer at its index (the workout changed
+  // meanwhile): the edit is dropped.
+  sheetStale() {
+    const ex = editing ? model.ex[editing.e] : null
+    if (ex && ex.n === editing.n) return false
+    this.closeSheet()
+    this.flashNote('The workout changed; try again')
+    return true
+  },
+
+  applyReps(to) {
+    if (!editing || this.sheetStale()) return
+    this.sendCommand(setReps(model, editing, to))
+    this.closeSheet()
+    this.saveSoon()
+  },
+
+  closeSheet() {
+    editing = null
+    this.sheet = ''
+    lastTouch = Date.now()
+    if (this.state === 'workout') this.render()
+    this.tryFollow()
+  },
+
+  // Tap on the weight: the editor, starting on LiftLog's scope (this set when it's done,
+  // otherwise the remaining sets).
+  openWeight(s) {
+    lastTouch = Date.now()
+    if (!this.canEdit()) return
+    const snap = snapshot(model, this.view, s, 'w')
+    if (!snap) return
+    const ex = model.ex[this.view]
+    const sc = weightScopes(ex, s)
+    editing = snap
+    editing.value = snap.from || '0'
+    editing.apply = sc.initial
+    editing.scopes = sc.scopes
+    editing.res = ex.res
+    editing.u = ex.u
+    editing.inc = ex.inc
+    sheetOpenedAt = Date.now()
+    this.sheetSub = 'Set ' + (s + 1) + ' · ' + ex.n
+    this.incText = editing.inc
+    this.renderWeight()
+    this.sheet = 'weight'
+  },
+
+  renderWeight() {
+    const big = weightBig(editing.value, editing.res, editing.u)
+    this.wBig = big.v
+    this.wBigUnit = big.u
+    const n = editing.scopes.length
+    this.scopes = editing.scopes.map((k, i) => {
+      const sel = k === editing.apply
+      return {
+        k,
+        label: SCOPE_LABELS[k],
+        bg: sel ? SEC_CONT : TILE,
+        fg: sel ? ON_SEC_CONT : ON_VAR,
+        fw: sel ? 'bold' : 'normal',
+        mark: sel ? PRIMARY : TILE_HIGH,
+        rt: i === 0 ? 10 : 2,
+        rb: i === n - 1 ? 10 : 2
+      }
+    })
+  },
+
+  stepWeight(dir) {
+    if (!editing || editing.value === undefined || !this.sheetTap()) return
+    editing.value = decAdd(editing.value, editing.inc, dir)
+    this.renderWeight()
+  },
+
+  pickScope(k) {
+    if (!editing || editing.scopes === undefined || !this.sheetTap()) return
+    editing.apply = k
+    this.renderWeight()
+  },
+
+  saveWeight() {
+    if (!editing || editing.value === undefined || !this.sheetTap() || this.sheetStale()) return
+    this.sendCommand(setWeight(model, editing, normDec(editing.value), editing.apply))
+    this.closeSheet()
+    this.saveSoon()
+  },
+
+  // ---- the rest timer ----
+
+  syncRestTimer() {
+    const rest = this.state === 'workout' ? model.rest : null
+    if (!rest) {
+      if (restTimer) { clearInterval(restTimer); restTimer = null }
+      this.restOn = false
+      return
+    }
+    const key = rest.start + ':' + rest.min + ':' + rest.max
+    if (key !== restKey) {
+      // A new rest. Thresholds already past when it comes don't buzz.
+      restKey = key
+      const now = Date.now()
+      firedMin = now >= rest.min
+      firedMax = now >= rest.max
+    }
+    this.tickRest()
+    if (!restTimer) restTimer = setInterval(() => this.tickRest(), 1000)
+  },
+
+  // LiftLog's phases: resting (to the minimum), ready (to the maximum, green), over (orange).
+  // One buzz when the minimum is over, two when the maximum is.
+  tickRest() {
+    const rest = model.rest
+    if (!rest || this.state !== 'workout') { this.syncRestTimer(); return }
+    const now = Date.now()
+    const p = restPhase(rest, now)
+    if (!firedMin && now >= rest.min) {
+      firedMin = true
+      if (rest.max > rest.min) vibrate('long')
+    }
+    if (!firedMax && now >= rest.max) {
+      firedMax = true
+      vibrate('long')
+      if (vibTimer) clearTimeout(vibTimer)
+      vibTimer = setTimeout(() => { vibTimer = null; vibrate('long') }, 1200)
+    }
+    if (this.restText !== p.text) this.restText = p.text
+    const color = p.phase === 'resting' ? ON_VAR : p.phase === 'ready' ? GREEN : ORANGE
+    if (this.restColor !== color) this.restColor = color
+    const on = !this.noteOn
+    if (this.restOn !== on) this.restOn = on
+  }
+}
+</script>

@@ -499,6 +499,7 @@ class FacesAppsViewModel(application: Application) : BandScreenViewModel(applica
 
     private val _bundledNav = MutableStateFlow<BundledApp?>(null)
     private val _bundledQr = MutableStateFlow<BundledApp?>(null)
+    private val _bundledLiftLog = MutableStateFlow<BundledApp?>(null)
 
     /** The Navigate .rpk inside this APK; null until read, and in builds without it. */
     val bundledNav: StateFlow<BundledApp?> = _bundledNav.asStateFlow()
@@ -506,11 +507,15 @@ class FacesAppsViewModel(application: Application) : BandScreenViewModel(applica
     /** The QR codes .rpk inside this APK; null until read, and in builds without it. */
     val bundledQr: StateFlow<BundledApp?> = _bundledQr.asStateFlow()
 
+    /** The LiftLog band app's .rpk inside this APK; null until read, and in builds without it. */
+    val bundledLiftLog: StateFlow<BundledApp?> = _bundledLiftLog.asStateFlow()
+
     init {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 _bundledNav.value = BundledApps.nav(application)?.also { keepIcon(it) }
                 _bundledQr.value = BundledApps.qr(application)?.also { keepIcon(it) }
+                _bundledLiftLog.value = BundledApps.liftLog(application)?.also { keepIcon(it) }
             }
         }
     }
@@ -598,6 +603,9 @@ class FacesAppsViewModel(application: Application) : BandScreenViewModel(applica
     fun uninstallApp(app: BandApp, from: Route) {
         if (start(from, null)) hub.files.uninstallApp(app)
     }
+
+    /** Opens one of our apps on the band. */
+    fun openOnBand(app: BandApp) = say(if (hub.bandApps.open(app.packageName)) R.string.band_app_opening else R.string.band_not_connected)
 
     fun clearResult() {
         hub.files.clearResult()
